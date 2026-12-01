@@ -53,7 +53,43 @@ l'extrait des cartes « Offres recommandées ».
 
 Erreurs : `401` jeton absent ou faux, `422` entrée invalide, `503` base pas encore chargée.
 `score` n'a pas d'échelle absolue et change avec le classement (BM25 : ~300 ; hybride :
-~0,03 ; reranker : 0 à 1) : il sert à ordonner, pas à afficher ni à comparer à un seuil.
+~0,03 ; reranker : 0 à 1) : il sert à ordonner, pas à afficher ni à comparer à un seuil (pour
+un seuil : `match`, ci-dessous).
+
+### Alertes : `first_seen_after` et `match` (01.12.2026)
+
+Pour l'alerte quotidienne de DoxAI (seulement les offres nouvelles, et seulement si elles
+correspondent vraiment au profil), deux ajouts, sans effet sur les appels qui ne s'en servent pas :
+
+- `first_seen_after` (requête, facultatif) : instant ISO 8601 (sans fuseau : UTC). Ne garde que
+  les offres apparues **après** lui (première collecte où l'offre a été vue), ET avec les autres
+  filtres, avant `k`. Une offre réactivée garde sa première date : elle n'est pas « nouvelle ».
+- `first_seen_at` (réponse) : cette première collecte, UTC, à la seconde
+  (`"2026-12-01T03:20:00Z"`).
+- `match` (réponse) : en hybride, le cosinus Qwen3 de l'offre **moins le cosinus médian de ce
+  profil** sur toutes les offres actives qui ont un vecteur. `null` en BM25 (repli) et pour une
+  offre pas encore encodée. C'est le seul nombre de la réponse comparable à un seuil.
+
+Pourquoi pas `score` : le RRF ne dépend que des rangs, la meilleure offre du jour vaut toujours
+~0,033, bonne ou non. Pourquoi l'écart à la médiane plutôt que le cosinus brut : sa base change
+avec le profil (médiane 0,383 pour un CV, 0,432 pour un profil plus long de la même personne),
+un seuil fixe serait plus sévère pour les profils courts. Les rerankers ont été écartés pour un
+seuil : sur les 92 offres notées, Qwen3-Reranker donne jusqu'à 0,82 à une offre notée 0 et une
+médiane de 0,07 aux offres notées 2 (bge : 0,93 et 0,57).
+
+Calibrage (01.12.2026, 92 offres notées par Leif contre son CV, 5 216 offres actives) :
+
+| `match` ≥ | offres notées gardées (2 / 1 / 0) | offres actives au-dessus |
+|---|---|---|
+| 0,25 | 14 (4 / 3 / 7) | |
+| 0,28 | 6 (4 / 0 / 2) | |
+| 0,30 | 5 (4 / 0 / 1) | 3 (0,06 %) |
+| 0,32 | 2 (2 / 0 / 0) | |
+
+Trois personas fictives (enseignante primaire, gestionnaire de comptes en banque, infirmier) :
+à 0,30, l'enseignante ne garde qu'une offre d'enseignement (aucune offre de bureau), les deux
+autres une vingtaine d'offres de leur métier, sans intrus. DoxAI part de 0,29 et ajuste le seuil
+de chaque utilisateur selon le nombre d'alertes reçues (voir son `memory-bank/lifecycle-emails.md`).
 
 **Hybride** : BM25 et les vecteurs `Qwen/Qwen3-Embedding-8B` classent chacun toutes les offres,
 RRF fusionne. Le contrat ne change pas (mêmes champs, mêmes filtres, `score` excepté). Le profil

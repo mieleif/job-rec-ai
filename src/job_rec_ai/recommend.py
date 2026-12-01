@@ -79,6 +79,22 @@ class Vectors:
     def usable(self) -> bool:
         return len(self.rows) > 0 and self.count >= MIN_COVERAGE * len(self.rows)
 
+    def matches(self, query: np.ndarray) -> np.ndarray:
+        """Le `match` de chaque offre (NaN sans vecteur) : son cosinus moins le cosinus MÉDIAN
+        de cette requête sur toutes les offres qui ont un vecteur.
+
+        Le cosinus brut n'a pas la même base d'un profil à l'autre (médiane 0,38 pour un CV,
+        0,43 pour un profil plus long de la même personne) : un seuil fixe serait plus sévère
+        pour les profils courts. L'écart à la médiane dit « à quel point l'offre sort du lot
+        pour CE profil ». Calibrage du seuil : docs/integration-doxai.md."""
+        known = self.rows >= 0
+        out = np.full(len(self.rows), np.nan, dtype=np.float32)
+        if not known.any():
+            return out
+        scores = search.cosine_scores(self.matrix, query)[self.rows[known]]
+        out[known] = scores - np.median(scores)
+        return out
+
     def ranking(self, query: np.ndarray) -> list[int]:
         """Les positions des offres qui ont un vecteur, de la plus proche à la plus éloignée."""
         known = np.flatnonzero(self.rows >= 0)
@@ -91,11 +107,17 @@ def hybrid_rank(jobs: list[dict], cv_text: str, query: np.ndarray, vectors: Vect
     """Les offres par score RRF décroissant. Une offre sans vecteur (nouvelle, pas encore
     encodée) n'est classée que par BM25. Sont écartées celles qui n'ont aucun mot du CV ET que
     les vecteurs ne placent pas en tête : un filtre par canton étroit ne doit pas remonter le
-    fond du classement."""
+    fond du classement. Chaque offre porte son `match` (Vectors.matches ; None sans vecteur) :
+    le RRF ne dépend que des rangs, il ne dit pas si la meilleure offre est bonne."""
     lexical = rank(jobs, cv_text, index=index)
     semantic = [jobs[i]["url"] for i in vectors.ranking(query)]
     fused = search.rrf_scores([[j["url"] for j in lexical], semantic])
     kept = {j["url"] for j in lexical if j["score"] > 0} | set(semantic[:SEMANTIC_HEAD])
-    by_url = {j["url"]: j for j in jobs}
-    return [{**by_url[url], "score": score}
+    matches = vectors.matches(query)
+    by_url = {j["url"]: (j, matches[i]) for i, j in enumerate(jobs)}
+    return [{**by_url[url][0], "score": score, "match": _match(by_url[url][1])}
             for url, score in sorted(fused.items(), key=lambda item: -item[1]) if url in kept]
+
+
+def _match(value: float) -> float | None:
+    return None if np.isnan(value) else round(float(value), 4)
