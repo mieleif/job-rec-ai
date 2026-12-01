@@ -110,6 +110,9 @@ tag** et le workflow échoue. La collecte suivante lit le même `.env`, donc la 
   la CI ou l'image a échoué, est refusé.
 - **Une fusion pendant la collecte nocturne** fait échouer Deploy (« Une collecte tourne ») :
   relancer à la main après sa fin.
+- **Deploy ne change que l'image.** Une modification de `docker-compose.yml` ou de
+  `job-rec-ai-crawl.service` (comme pour la recherche hybride ci-dessous) reste à recopier
+  sur le VPS à la main, avant ou après le déploiement selon ce qu'elle demande.
 - **Sans GitHub** : même script depuis un clone, `ssh ubuntu@<vps> "TAG=<sha> bash -s" < deploy/deploy.sh`.
 
 **Installation, une fois.** Il faut quatre secrets dans l'environnement GitHub `production`
@@ -126,6 +129,29 @@ ci-dessous.
 
 Tant que ces secrets manquent, Deploy échoue à l'étape SSH sans rien toucher. Le VPS reste
 alors sur son tag, et la mise à jour manuelle ci-dessous fonctionne toujours.
+
+## Activer la recherche hybride (25.11.2026)
+
+Sans les étapes ci-dessous, la nouvelle image sert exactement le BM25 d'avant. **À décider par
+Leif**, après les notes des 54 offres.
+
+1. Dans `/opt/job-rec-ai/.env` (chmod 600), de préférence une clé Infomaniak **dédiée**, pour
+   séparer les coûts de DoxAI : `INFOMANIAK_API_TOKEN=…` et `INFOMANIAK_PRODUCT_ID=…`
+   (facultatifs : `JOB_REC_BUDGET_CHF`, 2 CHF par mois et par processus par défaut, puis repli
+   BM25 ; `JOB_REC_RERANK=1`, le reranker Qwen3, éteint par défaut).
+2. Recopier `docker-compose.yml` (`mem_limit` de l'API : 768 Mo) et
+   `job-rec-ai-crawl.service`, puis `sudo systemctl daemon-reload`.
+3. Encoder les offres une première fois (~0,16 CHF) :
+   `docker compose --profile crawl run --rm crawl job-rec-ai embed`.
+4. `docker compose up -d api`, puis `GET /status` : `"ranking": "hybrid"`. `fallbacks` compte
+   les replis depuis le démarrage : s'il monte, l'API d'embeddings est lente ou en panne.
+
+**Revenir en arrière** : retirer `INFOMANIAK_API_TOKEN` et relancer l'API.
+
+Mémoire mesurée sous Windows (5 216 offres ; à mesurer sous Linux) : BM25 302 Mo, 438 Mo au pic
+d'un rechargement ; hybride 356 et 555 Mo. **L'ancien plafond de 384 Mo était déjà sous le pic
+de BM25 seul** sur le corpus national. Disque : 16 Ko par texte distinct (~55 Mo) ; `--prune`
+retire les offres disparues.
 
 ## Au quotidien
 
