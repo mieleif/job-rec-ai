@@ -418,7 +418,9 @@ def jobs_for_api(con) -> list[dict]:
     `jobs_for_ranking`, donc le même classement) et ce qu'affiche la page d'une offre.
 
     L'API ouvre la base en lecture seule : elle ne peut pas la migrer. Tant que la collecte
-    (ou `backfill-markdown`) n'a pas ajouté la colonne description_markdown, elle vaut NULL."""
+    (ou `backfill-markdown`) n'a pas ajouté la colonne description_markdown, elle vaut NULL.
+    `first_seen_at` : la première collecte où l'offre est apparue, à la seconde (UTC, ISO 8601),
+    pour le filtre `first_seen_after` de /recommend (les alertes de DoxAI)."""
     markdown = ("description_markdown" if _has_column(con, "jobs_view", "description_markdown")
                 else "NULL")
     cursor = con.execute(
@@ -426,6 +428,7 @@ def jobs_for_api(con) -> list[dict]:
                    category, language, source, employment_type, workload_min, workload_max,
                    CAST(posted_at AS VARCHAR) AS posted_at,
                    CAST(CAST(first_seen AS DATE) AS VARCHAR) AS first_seen,
+                   strftime(first_seen, '%Y-%m-%dT%H:%M:%SZ') AS first_seen_at,
                    coalesce(description, '') AS description,
                    {markdown} AS description_markdown
             FROM jobs_view WHERE active ORDER BY url""")

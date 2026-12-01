@@ -20,6 +20,14 @@ Tests du projet : 543 réussis (2026-11-25) ; Ruff valide.
 
 ## Décisions
 
+- **2026-12-01 · `match` et `first_seen_after` sur `/recommend`, pour l'alerte quotidienne de
+  DoxAI (choix de Leif : seuil sur l'hybride, pas de modèle de langue).** Le digest du lundi
+  envoyait à chacun ses 3 « meilleures » offres même mauvaises (enseignante → bureau Helvetia) :
+  aucun score servi n'était comparable à un seuil (RRF = rangs). `match` = cosinus Qwen3 moins le
+  cosinus médian du profil sur toutes les offres actives (`Vectors.matches`, aucun appel de
+  plus), `null` en BM25. Calibré sur les 92 offres notées : ≥ 0,30 garde 5 offres (4 notées 2,
+  1 notée 0) et 0,06 % du corpus ; les rerankers sont écartés (une offre notée 0 à 0,82).
+  Chiffres et personas : docs/integration-doxai.md.
 - **2026-11-25 · `/recommend` hybride BM25 + Qwen3-Embedding-8B (choix de Leif, avant les
   notes : ce n'est pas une conclusion de l'évaluation).** Actif seulement avec
   `INFOMANIAK_API_TOKEN`, ≥ 90 % des offres encodées et une réponse en moins de 4 s ; sinon
