@@ -70,6 +70,23 @@ def test_panne_reseau_passagere_reessaie(sleeps):
     assert len(calls) == 3 and [s for s in sleeps if s >= 2] == [2, 4]
 
 
+def test_connexion_coupee_par_le_serveur_reessaie(sleeps):
+    """Roche (16.11.2026) : « Server disconnected without sending a response », passager."""
+    calls = []
+
+    def handler(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        calls.append(1)
+        if len(calls) == 1:
+            raise httpx.RemoteProtocolError("Server disconnected", request=request)
+        return httpx.Response(200, json={"ok": True})
+
+    with make_client(handler, sleeps) as client:
+        assert client.get_json("https://x.example/jobs") == {"ok": True}
+    assert len(calls) == 2 and [s for s in sleeps if s >= 2] == [2]  # pause avant de réessayer
+
+
 def test_panne_reseau_persistante_finit_par_echouer(sleeps):
     def handler(request):
         raise httpx.ConnectError("hôte injoignable", request=request)

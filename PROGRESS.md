@@ -3,7 +3,7 @@
 Le carnet de bord du projet : où on en est, ce qu'on a décidé et pourquoi, la suite.
 Les tâches cochables restent dans [ROADMAP.md](ROADMAP.md) ; ce fichier ne les recopie pas.
 
-_Dernière mise à jour : 2026-11-16_
+_Dernière mise à jour : 2026-12-01_
 
 ## Où on en est
 
@@ -16,9 +16,27 @@ _Dernière mise à jour : 2026-11-16_
 | M4 → M7 | embeddings en pause ; intégration DoxAI en service | voir ROADMAP.md |
 | M8 · Production | API déployée sur le VPS, checkpoint API 3/3 lors de sa préparation | suivi et livrables restants dans ROADMAP.md |
 
-Tests du projet : 487 réussis (2026-11-16) ; Ruff valide.
+Tests du projet : 488 réussis (2026-11-17) ; Ruff valide.
 
 ## Décisions
+
+- **2026-11-17 · Grands employeurs alémaniques, et filtre suisse de Phenom réparé.** Inventaire
+  d'une quarantaine d'employeurs (une page carrière chacun, via le client poli). Ajoutés, car
+  leur connecteur fonctionne tel quel : Roche (112 offres), ABB (39), Swiss Re (16),
+  Kuehne+Nagel (5), Clariant (2). Bug trouvé en route : le connecteur Phenom envoyait `s=1`
+  (tri), qui fait ignorer `qcountry` par le serveur ; on parcourait le monde jusqu'à 500 offres
+  (Roche : 39 suisses trouvées sur 112). Retiré : la recherche suisse est complète, et P&G
+  passe de jusqu'à 50 pages à 1. `RemoteProtocolError` (serveur qui coupe la connexion, vu chez
+  Roche) est désormais réessayée. Laissés de côté :
+  - Workday (Novartis, Swisscom, Lindt, Vontobel, Georg Fischer), en attente du diagnostic
+    des 429 ;
+  - Ville de Zurich (574 offres) et Sonova : leurs URL ne nomment pas le lieu et le
+    pré-filtre SuccessFactors les écarterait ; il faut un réglage « board entièrement suisse »
+    à la place du cas Hirslanden codé en dur ;
+  - SuccessFactors « classique » (SBB, Holcim, Schindler, USZ), refline (ZKB, ETH), umantis
+    (Stadler, plus Université de Neuchâtel et Generali déjà listées) : sans connecteur ;
+  - UBS (403 pour notre robot), Migros, Siemens, AXA, Helsana, Confédération : ATS à
+    identifier.
 
 - **2026-11-16 · Géographie suisse adossée au répertoire officiel des localités.** La
   relecture de la branche nationale a trouvé des homonymes étrangers classés suisses
@@ -453,6 +471,10 @@ Tests du projet : 487 réussis (2026-11-16) ; Ruff valide.
 
 ## Journal des sessions
 
+- **2026-12-01** (employeurs alémaniques) : ajout de Roche, ABB, Kuehne+Nagel (Phenom),
+  Swiss Re et Clariant (SuccessFactors) ; Phenom ne trie plus (« s=1 » annulait le filtre
+  suisse), pagination vérifiée stable sur Roche (136 offres = totalHits, deux parcours
+  identiques) ; `RemoteProtocolError` réessayée avec backoff. Ruff valide, 488 tests réussis.
 - **2026-11-16** (relecture) : revue de la branche `codex/switzerland-crawl` ; géographie
   sur le répertoire officiel swisstopo, veto des homonymes étrangers étendu, Moutier → JU.
   Mesuré sur la base locale sans la modifier : 135 → 70 offres sans canton. Constat :
