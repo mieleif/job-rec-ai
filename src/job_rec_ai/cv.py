@@ -10,6 +10,8 @@ from pathlib import Path
 
 from pypdf import PdfReader
 
+from job_rec_ai.text import STOPWORDS
+
 DEFAULT_CV = Path("data/private/cv.pdf")
 
 # Icônes des polices (téléphone, LinkedIn…) : la zone Unicode « à usage privé »
@@ -38,6 +40,18 @@ def clean(text: str) -> str:
 def without_contact(text: str) -> str:
     """Le texte sans ses lignes de coordonnées (adresse, e-mail, téléphone, profils)."""
     return "\n".join(line for line in text.splitlines() if not _CONTACT.search(line))
+
+
+def for_api(text: str, names: list[str] | None = None) -> str:
+    """Le texte qui part chez un tiers : sans coordonnées, ni ligne qui nomme la personne
+    (`without_contact` garde « Prénom Nom », sans effet sur BM25 mais identifiant)."""
+    lines = without_contact(text).splitlines()
+    # Ni particules ni mots-outils (« Jean de La Fontaine ») : sinon toute ligne avec « de »
+    # ou « la » disparaîtrait, et avec elle presque tout le CV
+    words = {w for name in names or [] for w in re.findall(r"\w+", name.casefold())
+             if len(w) > 2 and w not in STOPWORDS}
+    return "\n".join(line for line in lines
+                     if not words & set(re.findall(r"\w+", line.casefold())))
 
 
 def read_cv(path: Path = DEFAULT_CV) -> str:

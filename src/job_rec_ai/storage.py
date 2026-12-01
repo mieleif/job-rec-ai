@@ -73,6 +73,10 @@ ALTER TABLE jobs ADD COLUMN IF NOT EXISTS level VARCHAR;
 -- NULL tant que ni une collecte ni `backfill-markdown` ne l'a remplie ; `description` reste
 -- le texte brut que lit le moteur.
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS description_markdown VARCHAR;
+-- La langue que l'ATS déclare pour l'annonce (« de-DE », « fr »), brute ; `language` est la
+-- langue retenue (text.resolve_language : le texte d'abord, cette déclaration à défaut).
+-- Gardée pour que `rederive` et `backfill-language` puissent la recalculer sans réseau.
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS declared_language VARCHAR;
 
 CREATE TABLE IF NOT EXISTS crawl_runs (
     started_at TIMESTAMP,
@@ -414,7 +418,9 @@ def jobs_for_api(con) -> list[dict]:
     `jobs_for_ranking`, donc le même classement) et ce qu'affiche la page d'une offre.
 
     L'API ouvre la base en lecture seule : elle ne peut pas la migrer. Tant que la collecte
-    (ou `backfill-markdown`) n'a pas ajouté la colonne description_markdown, elle vaut NULL."""
+    (ou `backfill-markdown`) n'a pas ajouté la colonne description_markdown, elle vaut NULL.
+    `first_seen_at` : la première collecte où l'offre est apparue, à la seconde (UTC, ISO 8601),
+    pour le filtre `first_seen_after` de /recommend (les alertes de DoxAI)."""
     markdown = ("description_markdown" if _has_column(con, "jobs_view", "description_markdown")
                 else "NULL")
     cursor = con.execute(
@@ -422,6 +428,7 @@ def jobs_for_api(con) -> list[dict]:
                    category, language, source, employment_type, workload_min, workload_max,
                    CAST(posted_at AS VARCHAR) AS posted_at,
                    CAST(CAST(first_seen AS DATE) AS VARCHAR) AS first_seen,
+                   strftime(first_seen, '%Y-%m-%dT%H:%M:%SZ') AS first_seen_at,
                    coalesce(description, '') AS description,
                    {markdown} AS description_markdown
             FROM jobs_view WHERE active ORDER BY url""")
@@ -432,7 +439,16 @@ def jobs_for_api(con) -> list[dict]:
 def jobs_for_derivation(con) -> list[dict]:
     """Les champs dont dépendent les colonnes dérivées, nommés (pas de couplage à l'ordre)."""
     cursor = con.execute(
-        "SELECT url, title, location, description, category, level, canton FROM jobs")
+        "SELECT url, title, location, description, category, level, declared_language, canton "
+        "FROM jobs")
+    names = [d[0] for d in cursor.description]
+    return [dict(zip(names, row)) for row in cursor.fetchall()]
+
+
+def jobs_for_language(con) -> list[dict]:
+    """Ce dont dépend la langue d'une offre, et la langue en base (toutes les offres)."""
+    cursor = con.execute("SELECT url, source, title, description, language, declared_language "
+                         "FROM jobs ORDER BY url")
     names = [d[0] for d in cursor.description]
     return [dict(zip(names, row)) for row in cursor.fetchall()]
 

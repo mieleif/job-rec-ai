@@ -13,19 +13,19 @@ _Dernière mise à jour : 2026-12-01_
 | M1 · Collecte | **8/8** (fixtures réelles pour les 13 connecteurs) | **5 046 offres actives**, 26 cantons, 64 sources avec des annonces (collecte locale du 15–16.11). VPS à mettre à jour ; note HTTP et questions de contrôle restantes |
 | M2 · Pipeline | 7/7 (livrable : [notebook « 5 graphiques »](notebooks/marche-emploi.ipynb)) | timer actif sur le VPS (03:17 UTC) ; note ETL/ELT, questions de contrôle |
 | M3 · Baseline | code 6/6 ; BM25 en production (`recommend`), nDCG@10 0,779 sur 38 offres notées | 3-4 CV anonymisés de plus, note « mesurer avant d'optimiser », questions de contrôle |
-| M4 → M7 | embeddings en pause ; intégration DoxAI en service | voir ROADMAP.md |
+| M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; **hybride BM25 + Qwen3 en production sur le VPS depuis le 01.12** (PR #26) ; pool de 92 entièrement noté : hybride `bm25+qwen3-8b · cv` 0,667 contre `bm25 · cv` 0,578 de nDCG@10, rerankers sans gain | robustesse (un seul CV), latence de l'API Infomaniak ; voir « Prochaines étapes » |
 | M8 · Production | API déployée sur le VPS, checkpoint API 3/3 lors de sa préparation | suivi et livrables restants dans ROADMAP.md |
 
-Tests du projet : 488 réussis (2026-11-17) ; Ruff valide.
+Tests du projet : 551 réussis (2026-12-01) ; Ruff valide.
 
 ## Décisions
 
 - **2026-11-17 · Grands employeurs alémaniques, et filtre suisse de Phenom réparé.** Inventaire
   d'une quarantaine d'employeurs (une page carrière chacun, via le client poli). Ajoutés, car
-  leur connecteur fonctionne tel quel : Roche (112 offres), ABB (39), Swiss Re (16),
+  leur connecteur fonctionne tel quel : Roche (136 offres le 01.12), ABB (39), Swiss Re (16),
   Kuehne+Nagel (5), Clariant (2). Bug trouvé en route : le connecteur Phenom envoyait `s=1`
   (tri), qui fait ignorer `qcountry` par le serveur ; on parcourait le monde jusqu'à 500 offres
-  (Roche : 39 suisses trouvées sur 112). Retiré : la recherche suisse est complète, et P&G
+  (Roche : 39 suisses trouvées sur 112, 136 le 01.12). Retiré : la recherche suisse est complète, et P&G
   passe de jusqu'à 50 pages à 1. `RemoteProtocolError` (serveur qui coupe la connexion, vu chez
   Roche) est désormais réessayée. Laissés de côté :
   - Workday (Novartis, Swisscom, Lindt, Vontobel, Georg Fischer), en attente du diagnostic
@@ -37,6 +37,75 @@ Tests du projet : 488 réussis (2026-11-17) ; Ruff valide.
     (Stadler, plus Université de Neuchâtel et Generali déjà listées) : sans connecteur ;
   - UBS (403 pour notre robot), Migros, Siemens, AXA, Helsana, Confédération : ATS à
     identifier.
+
+- **2026-12-01 · Hybride BM25 + Qwen3 en production (choix de Leif, après les notes).** Déployé
+  d'un coup sur le VPS : image `2c68ee7`, clé Infomaniak dédiée posée par Leif, plafond mémoire de
+  l'API passé à 768 Mo, encodage après chaque collecte. La prod de DoxAI appelle déjà
+  `/recommend` (`JOB_REC_URL` défini dans `cv-app`, pas seulement dans le staging) : l'hybride sert
+  donc les vrais utilisateurs. Vérifié dans le code de DoxAI : `cv_text` vient de
+  `profile.knowledge` (expériences, sections libres, compétences, réalisations, formation), sans
+  nom ni coordonnées. Retour arrière : retirer `INFOMANIAK_API_TOKEN` (BM25), ou remettre le
+  tag précédent noté en commentaire dans `/opt/job-rec-ai/.env`.
+
+- **2026-12-01 · `match` et `first_seen_after` sur `/recommend`, pour l'alerte quotidienne de
+  DoxAI (choix de Leif : seuil sur l'hybride, pas de modèle de langue).** Le digest du lundi
+  envoyait à chacun ses 3 « meilleures » offres même mauvaises (enseignante → bureau Helvetia) :
+  aucun score servi n'était comparable à un seuil (RRF = rangs). `match` = cosinus Qwen3 moins le
+  cosinus médian du profil sur toutes les offres actives (`Vectors.matches`, aucun appel de
+  plus), `null` en BM25. Calibré sur les 92 offres notées : ≥ 0,30 garde 5 offres (4 notées 2,
+  1 notée 0) et 0,06 % du corpus ; les rerankers sont écartés (une offre notée 0 à 0,82).
+  Chiffres et personas : docs/integration-doxai.md.
+- **2026-11-25 · `/recommend` hybride BM25 + Qwen3-Embedding-8B (choix de Leif, avant les
+  notes : ce n'est pas une conclusion de l'évaluation).** Actif seulement avec
+  `INFOMANIAK_API_TOKEN`, ≥ 90 % des offres encodées et une réponse en moins de 4 s ; sinon
+  BM25, jamais d'erreur à cause du tiers. Encodage des offres par `job-rec-ai embed` après la
+  collecte (l'API n'encode que le CV). Reranker Qwen3 câblé mais éteint (`JOB_REC_RERANK=1`) :
+  « hybride avec Qwen » ne le tranchait pas. Vecteurs d'utilisateurs jamais sur disque ; plafond
+  de 2 CHF par mois et par processus. Repli limité aux pannes du tiers (pas `except Exception`,
+  qui avait masqué une vraie erreur) et compté dans `/status`. Un test vérifie que le classement
+  servi est celui de la méthode évaluée `bm25+qwen3-8b`.
+- **2026-11-23 · M4 par l'API Infomaniak, pas de torch.** Client `embeddings.py` (lots,
+  nouvelles tentatives, cache SQLite par (modèle, sha256 du texte), journal des tokens et CHF,
+  plafond de 3 CHF), `search.py` (RRF, cosinus exhaustif), `rerank.py`. Faits, prix et
+  longueurs : [docs/infomaniak-modeles.md](docs/infomaniak-modeles.md). Architecture en
+  entonnoir : BM25 et vecteurs en parallèle → RRF → reranker sur 60 candidats → top 10 ;
+  jamais BM25 en filtre. **Pas de base vectorielle ni de HNSW** : cosinus sur 5 235 × 4 096
+  en ~7 ms, exact, pour un corpus 200 fois trop petit pour qu'un index approché serve (case
+  ROADMAP non cochée). Confidentialité : `cv.for_api` retire, en plus du nettoyage existant,
+  la ligne qui nomme la personne (le nettoyage gardait « Prénom Nom ») ; vecteurs et scores
+  de CV dans `data/private/` ; aucun texte en cache, en log ni en message d'erreur. Le code
+  lit `INFOMANIAK_API_TOKEN` et `INFOMANIAK_PRODUCT_ID` (mêmes noms que DoxAI).
+- **2026-11-23 · À décider par Leif après les notes : MiniLM et BM25.** MiniLM est suspect
+  (FR/EN sous une paire sans rapport, 128 tokens au plus) mais `bm25+minilm · profil` est en
+  tête du tableau provisoire : rien à conclure avec 80 % du top 10 jugé. Le recall@50 de BM25
+  (0,89) est gonflé par le pooling (les 38 notes viennent de lui et de TF-IDF).
+
+- **2026-11-20 · Langue d'une annonce : le texte d'abord, la langue déclarée par l'ATS à
+  défaut.** DoxAI lit `language` pour l'attribut `lang` de la page et pour décider de
+  traduire : la Coop « Verkäufer:in Food » sortait `en`. Cause : `detect_language` comptait
+  « in » (anglais, mais aussi allemand et italien) comme mot-outil anglais, sur un titre de
+  3 mots (33 % > seuil de 5 %). L'étiquette ATS n'y était pour rien : SuccessFactors n'en
+  passait pas. Mesuré sur la copie locale (5 216 offres actives, collecte du 17.11) :
+  **2 607 offres `en`, dont 1 506 des 2 651 offres Coop**. Règle retenue
+  (`text.resolve_language`) : (1) le texte s'il est clair (≥ 2 mots-outils, ≥ 5 % des mots,
+  2× la langue suivante) ; (2) sinon la langue déclarée ; (3) sinon le texte s'il penche à
+  1,2× ; (4) sinon `other`. Le texte d'abord, car les déclarations se trompent quand le texte
+  est clair : SuccessFactors 91 désaccords sur 1 084 (EY et Nestlé « en » sur de l'allemand
+  ou du français, EPFL « fr-FR » sur de l'anglais), Oracle 8/93 (Edmond de Rothschild),
+  l'ONU 2/53 (« EN » = langue du portail) ; Prospective 0/170 et Greenhouse 0/7. La
+  déclaration ne sert donc qu'en repli, là où le texte ne dit rien : 2 545 offres
+  SuccessFactors sur 3 629 (Coop n'écrit que le titre). Mots-outils propres à une seule
+  langue (un test le vérifie), de/it reconnus ; `detect_language` garde son contrat M2
+  (fr/en/other) et `STOPWORDS` (BM25) ne change pas. Déclarations désormais lues : attribut
+  `lang` de la description SuccessFactors, `language` de Prospective, `ContentLocale`
+  d'Oracle (Greenhouse déjà) ; pas l'ONU ni Taleo/Phenom/Oracle par l'URL (langue de
+  l'interface). Gardées brutes dans `jobs.declared_language` (colonne additive) pour que
+  `rederive` et la nouvelle commande `backfill-language [--dry-run]` recalculent sans réseau.
+  Résultat local : 2 607 → **1 094 offres `en`** ; Coop : 1 506 → 2 `en`, 2 195 `de`.
+  Alternatives écartées : garder l'ATS pour les « sources fiables » (aucune ne l'est assez :
+  SuccessFactors mélange un site juste, Coop, et des sites faux, EY) ; une bibliothèque de
+  détection (lingua, fastText) : plus précise sur les textes courts, mais une dépendance
+  lourde et non explicable, et un titre seul reste indécidable de toute façon.
 
 - **2026-11-16 · Géographie suisse adossée au répertoire officiel des localités.** La
   relecture de la branche nationale a trouvé des homonymes étrangers classés suisses
@@ -433,14 +502,25 @@ Tests du projet : 488 réussis (2026-11-17) ; Ruff valide.
 
 ## Prochaines étapes
 
+- **M4 : rendre le résultat robuste.** Une seule requête (un CV) et 10 offres notées 2 : seuls
+  les écarts d'environ 0,1 ou plus se lisent. Ajouter les 3-4 CV anonymisés prévus en M3, puis
+  relancer `eval --pool` (les nouvelles offres du pool sont à noter) et `eval --api`.
+- **Hybride en prod : reste à faire.** Vérifier que la politique de confidentialité de DoxAI
+  couvre l'envoi du profil à Infomaniak pour la recommandation (pages légales hors du
+  conteneur, non lues). Surveiller `fallbacks` dans `/status` et la latence de l'API
+  d'embeddings (113 ms à 2,5 s, 2 erreurs sur 16 appels le 01.12). Piste : garder en mémoire,
+  jamais sur disque, le vecteur d'un `cv_text` déjà vu (un profil change rarement).
+
 - Publier l'image contenant le périmètre suisse, appliquer la mise à jour documentée sur le
   VPS et lancer une collecte complète. Comparer au bilan local de 5 046 offres ; mesurer
   durée, mémoire et qualité sur le VPS (le premier essai local non corrigé dépassait 3 h) ;
   les anciens chiffres romands et nDCG@10 ne valent pas mesure du corpus national.
   Après déploiement, `job-rec-ai rederive` applique la nouvelle géographie aux offres en base.
 - Coop (52,5 % du corpus) : les offres n'ont que leur titre. Récupérer la description dans
-  le connecteur SuccessFactors, sinon BM25 et embeddings n'ont rien à comparer et la langue
-  est mal détectée.
+  le connecteur SuccessFactors, sinon BM25 et embeddings n'ont rien à comparer (la langue,
+  elle, vient désormais de l'attribut `lang` de l'annonce).
+- Langue des annonces : après déploiement de l'image, `backfill-language` (voir
+  `deploy/README.md`), sinon la collecte suivante corrige les offres actives d'elle-même.
 
 1. Familles de métiers : 667 offres sur 1 884 dans « Autre » (Coop, Lonza, État de
    Fribourg) : enrichir `families.py` (allemand surtout) ou attendre l'extraction par LLM (M5).
@@ -474,7 +554,62 @@ Tests du projet : 488 réussis (2026-11-17) ; Ruff valide.
 - **2026-12-01** (employeurs alémaniques) : ajout de Roche, ABB, Kuehne+Nagel (Phenom),
   Swiss Re et Clariant (SuccessFactors) ; Phenom ne trie plus (« s=1 » annulait le filtre
   suisse), pagination vérifiée stable sur Roche (136 offres = totalHits, deux parcours
-  identiques) ; `RemoteProtocolError` réessayée avec backoff. Ruff valide, 488 tests réussis.
+  identiques) ; `RemoteProtocolError` réessayée avec backoff. Ruff valide, 551 tests réussis (après fusion de `main`).
+
+- **2026-12-01 (revue de la PR #26)** : 7 points, 6 corrigés. Une ligne tronquée de
+  `usage.jsonl` empêchait l'API entière de démarrer (elle est maintenant ignorée et signalée).
+  Une lecture ratée du cache des vecteurs figeait BM25 jusqu'à la collecte suivante (elle est
+  réessayée au rafraîchissement suivant). Le délai de 4 s valait par phase réseau, pas au total :
+  il est désormais borné au total par un pool de threads, pour l'embedding comme pour le
+  reranker. Scores -inf du reranker : erreur 500, l'ordre hybride est désormais gardé. Retrait
+  du nom en évaluation : les particules (« de », « la ») effaçaient presque tout le CV. Ligne de
+  tableau corrigée. Non corrigé : le plafond mensuel n'est pas atomique entre threads (au
+  pire ~0,0001 CHF par requête simultanée au-delà du plafond).
+
+- **2026-12-01 (déploiement)** : PR #26 fusionnée, VPS passé de `3c252af` à `2c68ee7` (sauvegardes
+  `*.bak-20261201*` dans `/opt/job-rec-ai` et `/etc/systemd/system`). Encodage initial : 2 717
+  textes distincts pour 4 628 offres, 0,125 CHF, 3 min 07 s. `/status` : `hybrid`, 4 628 vecteurs.
+  Mémoire de l'API sous Linux : 330 Mo en BM25, 383 Mo en hybride (plafond 768 Mo) ; VPS :
+  ~1,3 Go disponibles, 1 Go de swap utilisé. `/recommend` sur 16 profils fictifs : médiane
+  ~0,5 s, de 136 ms à 4 s ; 2 replis BM25 (`ApiError` d'Infomaniak). La latence vient de l'API
+  d'embeddings (113 ms à 2,5 s par appel), pas du calcul local. Coût d'une recommandation :
+  ~0,000003 CHF.
+
+- **2026-12-01** : les 54 offres restantes notées (en ~17 min, « rapidement » selon Leif : bruit
+  d'étiquetage possible) sur la page de notation, republiée avec le texte complet des annonces
+  (beaucoup de liens morts). Pool de 92 noté à 100 % (2 : 10, 1 : 25, 0 : 57). nDCG@10, requête
+  `cv` (ce que reçoit `/recommend`) : `bm25` 0,578 ; `qwen3-8b` 0,626 ; `bm25+qwen3-8b` 0,667 ;
+  `qwen3-8b-chunks` 0,704. Meilleure ligne : `bm25+qwen3-8b · profil` 0,727. Les 7 premières
+  lignes utilisent toutes des embeddings. Rerankers : au mieux +0,02 (Qwen3, `cv`), sinon pertes
+  jusqu'à −0,24, pour 10 à 20 fois le coût et 0,5 à 3 s : le garder éteint est confirmé. MiniLM
+  seul 0,30 à 0,39 : l'avance provisoire de `bm25+minilm` venait des offres non notées. Notes
+  sauvegardées dans `data/private/eval/sauvegardes/notes-m4-2026-12-01.json`. Dépensé : 0,49 CHF sur 3.
+
+- **2026-11-25** : hybride branché sur `/recommend` (PR ouverte, rien de déployé). Essai réel sur
+  5 216 offres : 182 à 327 ms (BM25 ~20 ms), 0,69 à 1,7 s avec reranker. Découvert : le pic de
+  rechargement de BM25 seul (438 Mo sous Windows) dépasse déjà le plafond de 384 Mo du conteneur.
+  `/recommend` ne connaît pas le nom de la personne (l'évaluation si) et ne peut pas retirer la
+  ligne qui le porte : à l'appelant de ne pas l'envoyer. Page de notation publiée le 25 au lieu du
+  23 (aperçu local bloqué). Dépensé : 0,484 CHF sur 3.
+
+- **2026-11-23** : M4 par l'API Infomaniak (étapes 0 à 4). 5 modèles vérifiés par appel, corpus
+  indexé (3 256 textes distincts), expérience « date de coupure ». Contraintes découvertes :
+  le rerank facture la requête à chaque document ; MiniLM refuse plus de 128 tokens. Baseline
+  mesurée sur le corpus national : `bm25 · cv` passe de 0,779 à 0,483 de nDCG@10 ; 4 offres
+  de son top 10 n'y sont pas notées et comptent 0 (cause principale probable, l'idf change aussi). Pool étendu :
+  92 offres, 54 à noter. Dépensé : 0,48 CHF sur 3.
+
+- **2026-11-20** : langue des annonces corrigée (Coop « Verkäufer:in Food » sortait `en`) :
+  mots-outils propres à une langue, de/it reconnus, texte d'abord puis langue déclarée par
+  l'ATS (SuccessFactors, Prospective, Oracle), colonne `declared_language`, commande
+  `backfill-language --dry-run`. Mesuré sur une copie de la base locale : 2 607 → 1 094
+  offres `en`, 3 261 langues changées, second passage sans effet. Ruff valide, 517 tests.
+
+- **2026-11-17** : familles de métier pour l'onboarding de DoxAI : filtre `families` sur
+  `/jobs` et `/recommend`, facette `facets.families`, routes `GET /families` et
+  `POST /classify` (règles, sans modèle) ; réponses inchangées sans le filtre (tests sur les
+  13 fixtures relevés sur `main`). Ruff valide, 502 tests réussis.
+
 - **2026-11-16** (relecture) : revue de la branche `codex/switzerland-crawl` ; géographie
   sur le répertoire officiel swisstopo, veto des homonymes étrangers étendu, Moutier → JU.
   Mesuré sur la base locale sans la modifier : 135 → 70 offres sans canton. Constat :
