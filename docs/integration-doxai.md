@@ -172,8 +172,8 @@ recharge comme le reste de la base (au plus 5 minutes après).
 1. **Connexion** : `JOB_REC_URL` + `JOB_REC_TOKEN`, lus côté serveur seulement (jamais dans
    le navigateur). Sans `JOB_REC_URL`, la fonctionnalité est masquée (comme le gateway : no-op
    quand non configuré). Consigne de Leif : les changements d'interface passent d'abord par le
-   staging (`/opt/n8n-stack/staging/staging.env`) ; la prod (`cv-app.env`) reste sans ces
-   variables jusqu'à sa décision. Commandes : [deploy/README.md](../deploy/README.md).
+   staging (`/opt/n8n-stack/staging/staging.env`). Au 01.12.2026, la prod (`cv-app`) a aussi
+   `JOB_REC_URL` : elle appelle `/recommend`. Commandes : [deploy/README.md](../deploy/README.md).
 2. **Route serveur** `GET /api/v2/recommendations` (`requireUser`) : charge le profil global,
    en tire un texte (expériences, projets, compétences, formation, profil professionnel ;
    jamais les coordonnées), appelle `/recommend`, renvoie la liste.

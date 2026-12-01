@@ -13,12 +13,21 @@ _Dernière mise à jour : 2026-12-01_
 | M1 · Collecte | **8/8** (fixtures réelles pour les 13 connecteurs) | **5 046 offres actives**, 26 cantons, 64 sources avec des annonces (collecte locale du 15–16.11). VPS à mettre à jour ; note HTTP et questions de contrôle restantes |
 | M2 · Pipeline | 7/7 (livrable : [notebook « 5 graphiques »](notebooks/marche-emploi.ipynb)) | timer actif sur le VPS (03:17 UTC) ; note ETL/ELT, questions de contrôle |
 | M3 · Baseline | code 6/6 ; BM25 en production (`recommend`), nDCG@10 0,779 sur 38 offres notées | 3-4 CV anonymisés de plus, note « mesurer avant d'optimiser », questions de contrôle |
-| M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; hybride Qwen3 branché sur `/recommend` (PR, inactif sans jeton) ; pool de 92 entièrement noté : hybride `bm25+qwen3-8b · cv` 0,667 contre `bm25 · cv` 0,578 de nDCG@10, rerankers sans gain | robustesse (un seul CV), voir « Prochaines étapes » | voir « Prochaines étapes » |
+| M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; **hybride BM25 + Qwen3 en production sur le VPS depuis le 01.12** (PR #26) ; pool de 92 entièrement noté : hybride `bm25+qwen3-8b · cv` 0,667 contre `bm25 · cv` 0,578 de nDCG@10, rerankers sans gain | robustesse (un seul CV), latence de l'API Infomaniak ; voir « Prochaines étapes » |
 | M8 · Production | API déployée sur le VPS, checkpoint API 3/3 lors de sa préparation | suivi et livrables restants dans ROADMAP.md |
 
-Tests du projet : 543 réussis (2026-11-25) ; Ruff valide.
+Tests du projet : 548 réussis (2026-12-01) ; Ruff valide.
 
 ## Décisions
+
+- **2026-12-01 · Hybride BM25 + Qwen3 en production (choix de Leif, après les notes).** Déployé
+  d'un coup sur le VPS : image `2c68ee7`, clé Infomaniak dédiée posée par Leif, plafond mémoire de
+  l'API passé à 768 Mo, encodage après chaque collecte. La prod de DoxAI appelle déjà
+  `/recommend` (`JOB_REC_URL` défini dans `cv-app`, pas seulement dans le staging) : l'hybride sert
+  donc les vrais utilisateurs. Vérifié dans le code de DoxAI : `cv_text` vient de
+  `profile.knowledge` (expériences, sections libres, compétences, réalisations, formation), sans
+  nom ni coordonnées. Retour arrière : retirer `INFOMANIAK_API_TOKEN` (BM25), ou remettre le
+  tag précédent noté en commentaire dans `/opt/job-rec-ai/.env`.
 
 - **2026-11-25 · `/recommend` hybride BM25 + Qwen3-Embedding-8B (choix de Leif, avant les
   notes : ce n'est pas une conclusion de l'évaluation).** Actif seulement avec
@@ -470,9 +479,11 @@ Tests du projet : 543 réussis (2026-11-25) ; Ruff valide.
 - **M4 : rendre le résultat robuste.** Une seule requête (un CV) et 10 offres notées 2 : seuls
   les écarts d'environ 0,1 ou plus se lisent. Ajouter les 3-4 CV anonymisés prévus en M3, puis
   relancer `eval --pool` (les nouvelles offres du pool sont à noter) et `eval --api`.
-- **Avant d'activer l'hybride en prod** : vérifier que DoxAI n'envoie pas le
-  nom dans `cv_text` et que sa politique de confidentialité couvre cet envoi à Infomaniak,
-  clé dédiée, mémoire sous Linux ([deploy/README.md](deploy/README.md)).
+- **Hybride en prod : reste à faire.** Vérifier que la politique de confidentialité de DoxAI
+  couvre l'envoi du profil à Infomaniak pour la recommandation (pages légales hors du
+  conteneur, non lues). Surveiller `fallbacks` dans `/status` et la latence de l'API
+  d'embeddings (113 ms à 2,5 s, 2 erreurs sur 16 appels le 01.12). Piste : garder en mémoire,
+  jamais sur disque, le vecteur d'un `cv_text` déjà vu (un profil change rarement).
 
 - Publier l'image contenant le périmètre suisse, appliquer la mise à jour documentée sur le
   VPS et lancer une collecte complète. Comparer au bilan local de 5 046 offres ; mesurer
@@ -513,6 +524,25 @@ Tests du projet : 543 réussis (2026-11-25) ; Ruff valide.
 8. Finir M0 : règles perso dans `CLAUDE.md`, Milestones GitHub.
 
 ## Journal des sessions
+
+- **2026-12-01 (revue de la PR #26)** : 7 points, 6 corrigés. Une ligne tronquée de
+  `usage.jsonl` empêchait l'API entière de démarrer (elle est maintenant ignorée et signalée).
+  Une lecture ratée du cache des vecteurs figeait BM25 jusqu'à la collecte suivante (elle est
+  réessayée au rafraîchissement suivant). Le délai de 4 s valait par phase réseau, pas au total :
+  il est désormais borné au total par un pool de threads, pour l'embedding comme pour le
+  reranker. Scores -inf du reranker : erreur 500, l'ordre hybride est désormais gardé. Retrait
+  du nom en évaluation : les particules (« de », « la ») effaçaient presque tout le CV. Ligne de
+  tableau corrigée. Non corrigé : le plafond mensuel n'est pas atomique entre threads (au
+  pire ~0,0001 CHF par requête simultanée au-delà du plafond).
+
+- **2026-12-01 (déploiement)** : PR #26 fusionnée, VPS passé de `3c252af` à `2c68ee7` (sauvegardes
+  `*.bak-20261201*` dans `/opt/job-rec-ai` et `/etc/systemd/system`). Encodage initial : 2 717
+  textes distincts pour 4 628 offres, 0,125 CHF, 3 min 07 s. `/status` : `hybrid`, 4 628 vecteurs.
+  Mémoire de l'API sous Linux : 330 Mo en BM25, 383 Mo en hybride (plafond 768 Mo) ; VPS :
+  ~1,3 Go disponibles, 1 Go de swap utilisé. `/recommend` sur 16 profils fictifs : médiane
+  ~0,5 s, de 136 ms à 4 s ; 2 replis BM25 (`ApiError` d'Infomaniak). La latence vient de l'API
+  d'embeddings (113 ms à 2,5 s par appel), pas du calcul local. Coût d'une recommandation :
+  ~0,000003 CHF.
 
 - **2026-12-01** : les 54 offres restantes notées (en ~17 min, « rapidement » selon Leif : bruit
   d'étiquetage possible) sur la page de notation, republiée avec le texte complet des annonces

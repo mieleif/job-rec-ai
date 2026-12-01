@@ -88,8 +88,8 @@ JOB_REC_TOKEN=<la valeur de /opt/job-rec-ai/.env>
 
 ## Activer la recherche hybride (25.11.2026)
 
-Sans les étapes ci-dessous, la nouvelle image sert exactement le BM25 d'avant. **À décider par
-Leif**, après les notes des 54 offres.
+Sans les étapes ci-dessous, la nouvelle image sert exactement le BM25 d'avant. **Fait le
+01.12.2026** (image `2c68ee7`) : à refaire seulement sur une nouvelle installation.
 
 1. Dans `/opt/job-rec-ai/.env` (chmod 600), de préférence une clé Infomaniak **dédiée**, pour
    séparer les coûts de DoxAI : `INFOMANIAK_API_TOKEN=…` et `INFOMANIAK_PRODUCT_ID=…`
@@ -104,8 +104,9 @@ Leif**, après les notes des 54 offres.
 
 **Revenir en arrière** : retirer `INFOMANIAK_API_TOKEN` et relancer l'API.
 
-Mémoire mesurée sous Windows (5 216 offres ; à mesurer sous Linux) : BM25 302 Mo, 438 Mo au pic
-d'un rechargement ; hybride 356 et 555 Mo. **L'ancien plafond de 384 Mo était déjà sous le pic
+Mémoire mesurée sous Windows (5 216 offres) : BM25 302 Mo, 438 Mo au pic d'un rechargement ;
+hybride 356 et 555 Mo. Sur le VPS (Linux, 4 628 offres, 01.12.2026) : BM25 330 Mo, hybride
+383 Mo au repos ; pic de rechargement pas encore observé. Encodage initial : 3 min, 0,125 CHF. **L'ancien plafond de 384 Mo était déjà sous le pic
 de BM25 seul** sur le corpus national. Disque : 16 Ko par texte distinct (~55 Mo) ; `--prune`
 retire les offres disparues.
 
