@@ -3,7 +3,7 @@
 Le carnet de bord du projet : où on en est, ce qu'on a décidé et pourquoi, la suite.
 Les tâches cochables restent dans [ROADMAP.md](ROADMAP.md) ; ce fichier ne les recopie pas.
 
-_Dernière mise à jour : 2026-11-25_
+_Dernière mise à jour : 2026-12-01_
 
 ## Où on en est
 
@@ -13,7 +13,7 @@ _Dernière mise à jour : 2026-11-25_
 | M1 · Collecte | **8/8** (fixtures réelles pour les 13 connecteurs) | **5 046 offres actives**, 26 cantons, 64 sources avec des annonces (collecte locale du 15–16.11). VPS à mettre à jour ; note HTTP et questions de contrôle restantes |
 | M2 · Pipeline | 7/7 (livrable : [notebook « 5 graphiques »](notebooks/marche-emploi.ipynb)) | timer actif sur le VPS (03:17 UTC) ; note ETL/ELT, questions de contrôle |
 | M3 · Baseline | code 6/6 ; BM25 en production (`recommend`), nDCG@10 0,779 sur 38 offres notées | 3-4 CV anonymisés de plus, note « mesurer avant d'optimiser », questions de contrôle |
-| M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; hybride Qwen3 branché sur `/recommend` (PR, inactif sans jeton) ; **54 offres à noter avant toute conclusion** | voir « Prochaines étapes » |
+| M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; hybride Qwen3 branché sur `/recommend` (PR, inactif sans jeton) ; pool de 92 entièrement noté : hybride `bm25+qwen3-8b · cv` 0,667 contre `bm25 · cv` 0,578 de nDCG@10, rerankers sans gain | robustesse (un seul CV), voir « Prochaines étapes » | voir « Prochaines étapes » |
 | M8 · Production | API déployée sur le VPS, checkpoint API 3/3 lors de sa préparation | suivi et livrables restants dans ROADMAP.md |
 
 Tests du projet : 543 réussis (2026-11-25) ; Ruff valide.
@@ -467,11 +467,10 @@ Tests du projet : 543 réussis (2026-11-25) ; Ruff valide.
 
 ## Prochaines étapes
 
-- **M4 : noter les 54 offres** (pool de 92) sur la page privée
-  <https://claude.ai/artifact/J66MosDMRTnxZAHbUQGNuF> (notes lues par `ArtifactData`,
-  collection `notes`), puis `eval --import`, relancer `eval --api` et interpréter. Ne
-  conclure sur aucune méthode avant.
-- **Avant d'activer l'hybride en prod** : lire le tableau, vérifier que DoxAI n'envoie pas le
+- **M4 : rendre le résultat robuste.** Une seule requête (un CV) et 10 offres notées 2 : seuls
+  les écarts d'environ 0,1 ou plus se lisent. Ajouter les 3-4 CV anonymisés prévus en M3, puis
+  relancer `eval --pool` (les nouvelles offres du pool sont à noter) et `eval --api`.
+- **Avant d'activer l'hybride en prod** : vérifier que DoxAI n'envoie pas le
   nom dans `cv_text` et que sa politique de confidentialité couvre cet envoi à Infomaniak,
   clé dédiée, mémoire sous Linux ([deploy/README.md](deploy/README.md)).
 
@@ -514,6 +513,16 @@ Tests du projet : 543 réussis (2026-11-25) ; Ruff valide.
 8. Finir M0 : règles perso dans `CLAUDE.md`, Milestones GitHub.
 
 ## Journal des sessions
+
+- **2026-12-01** : les 54 offres restantes notées (en ~17 min, « rapidement » selon Leif : bruit
+  d'étiquetage possible) sur la page de notation, republiée avec le texte complet des annonces
+  (beaucoup de liens morts). Pool de 92 noté à 100 % (2 : 10, 1 : 25, 0 : 57). nDCG@10, requête
+  `cv` (ce que reçoit `/recommend`) : `bm25` 0,578 ; `qwen3-8b` 0,626 ; `bm25+qwen3-8b` 0,667 ;
+  `qwen3-8b-chunks` 0,704. Meilleure ligne : `bm25+qwen3-8b · profil` 0,727. Les 7 premières
+  lignes utilisent toutes des embeddings. Rerankers : au mieux +0,02 (Qwen3, `cv`), sinon pertes
+  jusqu'à −0,24, pour 10 à 20 fois le coût et 0,5 à 3 s : le garder éteint est confirmé. MiniLM
+  seul 0,30 à 0,39 : l'avance provisoire de `bm25+minilm` venait des offres non notées. Notes
+  sauvegardées dans `data/private/eval/sauvegardes/notes-m4-2026-12-01.json`. Dépensé : 0,49 CHF sur 3.
 
 - **2026-11-25** : hybride branché sur `/recommend` (PR ouverte, rien de déployé). Essai réel sur
   5 216 offres : 182 à 327 ms (BM25 ~20 ms), 0,69 à 1,7 s avec reranker. Découvert : le pic de
