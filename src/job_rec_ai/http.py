@@ -22,8 +22,13 @@ import httpx
 USER_AGENT = "job-rec-ai/0.1 (+https://github.com/mieleif/job-rec-ai)"
 RETRY_STATUSES = {429, 500, 502, 503, 504}
 MAX_REDIRECTS = 5
-# Le serveur n'a pas pu être joint ou n'a pas répondu à temps : souvent passager (ge.ch)
-RETRY_ERRORS = (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout)
+# Le serveur n'a pas pu être joint, n'a pas répondu à temps (ge.ch) ou a coupé la connexion
+# sans réponse (Roche) : souvent passager. RemoteProtocolError couvre aussi une réponse
+# malformée, elle permanente : on accepte ~30 s de backoff perdues dans ce cas rare.
+# Réessayer un POST est sûr ici car nos POST ne sont que des recherches (Workday), sans
+# effet côté serveur ; un POST qui modifierait quelque chose ne doit pas passer par ce client.
+RETRY_ERRORS = (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout,
+                httpx.RemoteProtocolError)
 
 
 class DisallowedByRobots(Exception):

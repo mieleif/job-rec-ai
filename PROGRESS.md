@@ -16,9 +16,27 @@ _Dernière mise à jour : 2026-12-01_
 | M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; **hybride BM25 + Qwen3 en production sur le VPS depuis le 01.12** (PR #26) ; pool de 92 entièrement noté : hybride `bm25+qwen3-8b · cv` 0,667 contre `bm25 · cv` 0,578 de nDCG@10, rerankers sans gain | robustesse (un seul CV), latence de l'API Infomaniak ; voir « Prochaines étapes » |
 | M8 · Production | API déployée sur le VPS, checkpoint API 3/3 lors de sa préparation | suivi et livrables restants dans ROADMAP.md |
 
-Tests du projet : 550 réussis (2026-12-01) ; Ruff valide.
+Tests du projet : 551 réussis (2026-12-01) ; Ruff valide.
 
 ## Décisions
+
+- **2026-11-17 · Grands employeurs alémaniques, et filtre suisse de Phenom réparé.** Inventaire
+  d'une quarantaine d'employeurs (une page carrière chacun, via le client poli). Ajoutés, car
+  leur connecteur fonctionne tel quel : Roche (136 offres le 01.12), ABB (39), Swiss Re (16),
+  Kuehne+Nagel (5), Clariant (2). Bug trouvé en route : le connecteur Phenom envoyait `s=1`
+  (tri), qui fait ignorer `qcountry` par le serveur ; on parcourait le monde jusqu'à 500 offres
+  (Roche : 39 suisses trouvées sur 112, 136 le 01.12). Retiré : la recherche suisse est complète, et P&G
+  passe de jusqu'à 50 pages à 1. `RemoteProtocolError` (serveur qui coupe la connexion, vu chez
+  Roche) est désormais réessayée. Laissés de côté :
+  - Workday (Novartis, Swisscom, Lindt, Vontobel, Georg Fischer), en attente du diagnostic
+    des 429 ;
+  - Ville de Zurich (574 offres) et Sonova : leurs URL ne nomment pas le lieu et le
+    pré-filtre SuccessFactors les écarterait ; il faut un réglage « board entièrement suisse »
+    à la place du cas Hirslanden codé en dur ;
+  - SuccessFactors « classique » (SBB, Holcim, Schindler, USZ), refline (ZKB, ETH), umantis
+    (Stadler, plus Université de Neuchâtel et Generali déjà listées) : sans connecteur ;
+  - UBS (403 pour notre robot), Migros, Siemens, AXA, Helsana, Confédération : ATS à
+    identifier.
 
 - **2026-12-01 · Hybride BM25 + Qwen3 en production (choix de Leif, après les notes).** Déployé
   d'un coup sur le VPS : image `2c68ee7`, clé Infomaniak dédiée posée par Leif, plafond mémoire de
@@ -532,6 +550,11 @@ Tests du projet : 550 réussis (2026-12-01) ; Ruff valide.
 8. Finir M0 : règles perso dans `CLAUDE.md`, Milestones GitHub.
 
 ## Journal des sessions
+
+- **2026-12-01** (employeurs alémaniques) : ajout de Roche, ABB, Kuehne+Nagel (Phenom),
+  Swiss Re et Clariant (SuccessFactors) ; Phenom ne trie plus (« s=1 » annulait le filtre
+  suisse), pagination vérifiée stable sur Roche (136 offres = totalHits, deux parcours
+  identiques) ; `RemoteProtocolError` réessayée avec backoff. Ruff valide, 551 tests réussis (après fusion de `main`).
 
 - **2026-12-01 (revue de la PR #26)** : 7 points, 6 corrigés. Une ligne tronquée de
   `usage.jsonl` empêchait l'API entière de démarrer (elle est maintenant ignorée et signalée).

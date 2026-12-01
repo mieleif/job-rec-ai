@@ -1,13 +1,17 @@
-"""Connecteur Phenom : les sites carrière « Phenom People » (P&G, PMI, Givaudan).
+"""Connecteur Phenom : les sites carrière « Phenom People » (P&G, PMI, Givaudan, Roche, ABB,
+Kuehne+Nagel).
 
 Un site Phenom est servi par pays et par langue (https://<site>/<pays>/<langue>/…). Les
 pages contiennent leurs données dans une variable JavaScript, phApp.ddo, en JSON :
     GET <site>/<pays>/<langue>/search-results?qcountry=Switzerland&from=N   10 offres par page
     GET <site>/<pays>/<langue>/job/<id>/                                     l'annonce complète
 On filtre la recherche sur la Suisse côté serveur (sinon : 900 offres P&G dans le monde),
-puis sur le lieu de chaque offre. Le robots.txt de Phenom n'interdit que les widgets,
-la candidature et le suivi. On n'archive que les champs utiles de l'annonce : son JSON
-contient aussi des vecteurs d'embedding et la description découpée en morceaux.
+puis sur le lieu de chaque offre. Piège : ne pas ajouter de tri (« s=1 ») à la recherche,
+le serveur ignore alors qcountry. L'ordre par défaut est stable d'une page à l'autre
+(Roche, 01.12.2026 : deux parcours, 136 offres = totalHits, même ordre). Le robots.txt de
+Phenom n'interdit que les widgets, la candidature et le suivi. On n'archive que les champs
+utiles de l'annonce : son JSON contient aussi des vecteurs d'embedding et la description
+découpée en morceaux.
 """
 
 import json
@@ -54,8 +58,10 @@ class PhenomConnector:
         site = board.rstrip("/")
 
         def page(offset: int) -> tuple[list, int]:
+            # Pas de « s=1 » (tri) : avec lui, le serveur ignore qcountry et renvoie le monde
+            # entier (Roche : 1 187 offres au lieu de 112, plafonnées à MAX_PAGES → 39 suisses)
             html = client.get_html(f"{site}/search-results",
-                                   params={"qcountry": TARGET_COUNTRY, "from": offset, "s": 1})
+                                   params={"qcountry": TARGET_COUNTRY, "from": offset})
             search = ddo(html).get("eagerLoadRefineSearch")
             if search is None:
                 raise ValueError(f"pas de résultats Phenom dans {site}/search-results")
