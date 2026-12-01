@@ -2,6 +2,8 @@
 
 import json
 import logging
+import sqlite3
+import time
 from datetime import datetime
 
 import httpx
@@ -31,16 +33,19 @@ def _vector(text):
 class FakeApi:
     def __init__(self):
         self.calls, self.down = [], False
+        self.delay = 0.0        # secondes d'attente avant de répondre (serveur lent)
+        self.partial = False    # rerank : le dernier document manque dans la réponse
 
     def __call__(self, request):
         if self.down:
             raise httpx.ReadTimeout("trop lent")
+        time.sleep(self.delay)
         body = json.loads(request.content)
         self.calls.append(body)
         if "rerank" in request.url.path:  # préfère les textes courts
+            documents = body["documents"][:-1] if self.partial else body["documents"]
             return httpx.Response(200, json={"usage": {"total_tokens": 10}, "results": [
-                {"index": i, "relevance_score": 1 / len(d)}
-                for i, d in enumerate(body["documents"])]})
+                {"index": i, "relevance_score": 1 / len(d)} for i, d in enumerate(documents)]})
         return httpx.Response(200, json={"usage": {"total_tokens": 10}, "data": [
             {"index": i, "embedding": _vector(t)} for i, t in enumerate(body["input"])]})
 
@@ -212,6 +217,54 @@ def test_embed_ne_paie_que_le_nouveau_et_nettoie(fake, db):
     store = embeddings.Store(db.parent / "embeddings/infomaniak.sqlite")
     assert store.db.execute("SELECT count(*) FROM cache").fetchone() == (3,)
     store.close()
+
+
+def test_journal_abime_n_empeche_pas_le_demarrage(fake, db, caplog):
+    _embed(db)
+    usage = db.parent / "embeddings/usage.jsonl"
+    with usage.open("a", encoding="utf-8") as f:
+        f.write('{"at": "2026-12-01T03:00:00", "chf": 0.5}\n{"at": "2026-12-01T03:0')  # tronquée
+    with TestClient(api.create_app(db)) as c:
+        assert c.get("/status").json()["ranking"] == "hybrid"
+        assert "Prévisions" in _titles(c)
+    ledger = embeddings.Ledger(usage)
+    assert 0.5 < ledger.spent < 0.6 and "1 ligne(s) illisible(s)" in caplog.text
+
+
+def test_lecture_ratee_des_vecteurs_reessayee(fake, db, monkeypatch):
+    """Cache verrouillé au moment du rechargement : nouvel essai, sans attendre la nuit."""
+    _embed(db)
+    monkeypatch.setattr(api, "REFRESH", 0)
+    load, failures = recommend.Vectors.load, [sqlite3.OperationalError("database is locked")]
+
+    def flaky(path, jobs):
+        if failures:
+            raise failures.pop()
+        return load(path, jobs)
+
+    monkeypatch.setattr(recommend.Vectors, "load", flaky)
+    with TestClient(api.create_app(db)) as c:  # 1ᵉʳ chargement : verrouillé
+        assert c.get("/status").json()["ranking"] == "hybrid"  # 2ᵉ essai, fichier inchangé
+
+
+def test_delai_total_depasse_repli_bm25(fake, db, monkeypatch):
+    _embed(db)
+    monkeypatch.setattr(embeddings, "ONLINE_TIMEOUT", 0.2)
+    fake.delay = 1.0
+    with TestClient(api.create_app(db)) as c:
+        start = time.perf_counter()
+        assert "Prévisions" not in _titles(c)
+        assert time.perf_counter() - start < 0.8
+        assert c.get("/status").json()["fallbacks"] == 1
+
+
+def test_reranker_scores_incomplets_ordre_hybride_garde(fake, db, monkeypatch):
+    _embed(db)
+    monkeypatch.setenv("JOB_REC_RERANK", "1")
+    with TestClient(api.create_app(db)) as c:
+        fake.partial = True
+        assert _titles(c) == ["Analyste", "Prévisions", "Comptable"]  # ordre hybride
+        assert c.get("/status").json()["fallbacks"] == 1
 
 
 def test_plafond_mensuel(tmp_path):

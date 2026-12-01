@@ -45,6 +45,7 @@ import sqlite3
 import threading
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
@@ -75,10 +76,11 @@ from job_rec_ai.rerank import CANDIDATES
 
 log = logging.getLogger("job_rec_ai.api")
 REFRESH = 300  # secondes entre deux vérifications du fichier de la base
-# Ce qu'un tiers peut faire échouer : appel refusé ou trop lent, plafond atteint, réponse mal
-# formée, disque plein pour le journal. Pas `Exception` : une erreur du code doit se voir.
-OUTSIDE = (embeddings.ApiError, embeddings.BudgetExceeded, LookupError, TypeError, ValueError,
-           OSError)
+# Ce qu'un tiers peut faire échouer : appel refusé ou trop lent (TimeoutError : délai total
+# dépassé), plafond atteint, réponse mal formée, disque plein pour le journal. Pas
+# `Exception` : une erreur du code doit se voir.
+OUTSIDE = (embeddings.ApiError, embeddings.BudgetExceeded, TimeoutError, LookupError,
+           TypeError, ValueError, OSError)
 
 
 @dataclass(frozen=True)
@@ -128,10 +130,14 @@ class Index:
                 return
             vectors_mtime = self._vectors_mtime()
             if mtime == self.mtime:
-                # `embed` écrit les vecteurs après la collecte : mêmes offres, vecteurs neufs
+                # `embed` écrit les vecteurs après la collecte : mêmes offres, vecteurs neufs.
+                # Lecture ratée (cache verrouillé) : on garde les vecteurs d'avant, et on
+                # réessaiera au prochain rafraîchissement (mtime non enregistré)
                 if vectors_mtime != self.vectors_mtime and self.snapshot:
-                    self.snapshot = replace(self.snapshot, vectors=self._vectors(self.jobs))
-                    self.vectors_mtime = vectors_mtime
+                    vectors, ok = self._vectors(self.jobs)
+                    if ok:
+                        self.snapshot = replace(self.snapshot, vectors=vectors)
+                        self.vectors_mtime = vectors_mtime
                 return
             try:
                 with duckdb.connect(str(self.path), read_only=True) as con:
@@ -145,10 +151,12 @@ class Index:
             self.by_id = {j["id"]: i for i, j in enumerate(jobs)}
             # Une seule affectation : une requête servie pendant un rechargement (autre
             # thread) lit tout de la même génération, jamais un id neuf sur l'ancienne liste
-            self.snapshot = Snapshot(self.jobs, self.by_id, self.bm25, self.search_bm25,
-                                     self._vectors(jobs))
+            # Les anciens vecteurs ne valent pas pour les nouvelles offres : lecture ratée, BM25
+            # en attendant, et nouvel essai au prochain rafraîchissement
+            vectors, ok = self._vectors(jobs)
+            self.snapshot = Snapshot(self.jobs, self.by_id, self.bm25, self.search_bm25, vectors)
             self.mtime, self.loaded_at = mtime, datetime.now(UTC)
-            self.vectors_mtime = vectors_mtime
+            self.vectors_mtime = vectors_mtime if ok else None
             log.info("index rechargé : %d offres", len(jobs))
 
     def _vectors_mtime(self) -> float | None:
@@ -157,16 +165,18 @@ class Index:
         except FileNotFoundError:
             return None
 
-    def _vectors(self, jobs: list[dict]) -> Vectors | None:
+    def _vectors(self, jobs: list[dict]) -> tuple[Vectors | None, bool]:
+        """(vecteurs ou None, lecture réussie). None et True : pas de cache, rien à relire."""
         if self._vectors_mtime() is None:
-            return None
+            return None, True
         try:
             vectors = Vectors.load(self.vectors_path, jobs)
         except (sqlite3.Error, ValueError) as e:  # cache verrouillé, abîmé ou d'un autre modèle
-            log.warning("vecteurs illisibles (%s) : BM25 seul", type(e).__name__)
-            return None
+            log.warning("vecteurs illisibles (%s) : nouvel essai au prochain rafraîchissement",
+                        type(e).__name__)
+            return None, False
         log.info("vecteurs : %d offres sur %d", vectors.count, len(jobs))
-        return vectors
+        return vectors, True
 
 
 CvText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50_000)]
@@ -282,11 +292,13 @@ def create_app(db_path: Path | str | None = None) -> FastAPI:
     infomaniak = embeddings.Client.online(folder / embeddings.USAGE.name)
     fallbacks = Counter()  # replis sur BM25 ou sur l'ordre hybride, depuis le démarrage
     index = Index(path, folder / embeddings.CACHE.name if infomaniak else None)
+    outbound = ThreadPoolExecutor(max_workers=8, thread_name_prefix="infomaniak")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         index.refresh(force=True)
         yield
+        outbound.shutdown(wait=False, cancel_futures=True)
         if infomaniak:
             infomaniak.close()
 
@@ -310,12 +322,23 @@ def create_app(db_path: Path | str | None = None) -> FastAPI:
                 if index.snapshot and index.snapshot.vectors else 0,
                 "fallbacks": fallbacks.total()}
 
+    def within_deadline(call, *args):
+        """Un appel au tiers, borné à ONLINE_TIMEOUT AU TOTAL : le délai de httpx vaut pour
+        chaque phase (connexion, envoi, lecture), pas pour la requête entière. Au-delà, la
+        requête repart sans attendre (TimeoutError) ; l'appel en cours finit en arrière-plan."""
+        future = outbound.submit(call, *args)
+        try:
+            return future.result(timeout=embeddings.ONLINE_TIMEOUT)
+        except TimeoutError:
+            future.cancel()  # sans effet s'il a déjà commencé, mais n'en lance pas un en retard
+            raise
+
     def ranked(current: Snapshot, cv_text: str) -> tuple[list[dict], str]:
         """(offres classées, classement servi). Une panne du tiers n'est citée que par son
         type : son message pourrait reprendre le CV."""
         if current.hybrid:
             try:
-                query, _ = infomaniak.embed_query(EMBEDDER, api_text(cv_text))
+                query, _ = within_deadline(infomaniak.embed_query, EMBEDDER, api_text(cv_text))
                 if query.shape != (EMBEDDER.dim,) or not np.isfinite(query).all():
                     raise ValueError("vecteur invalide")
             except OUTSIDE as e:
@@ -331,8 +354,11 @@ def create_app(db_path: Path | str | None = None) -> FastAPI:
         """Les CANDIDATES premières offres relues par le cross-encoder, APRÈS les filtres."""
         head = hits[:CANDIDATES]
         try:
-            scores, _ = infomaniak.rerank(RERANKER, api_text(cv_text),
-                                          [passage(j) for j in head], TRUNCATION)
+            scores, _ = within_deadline(infomaniak.rerank, RERANKER, api_text(cv_text),
+                                        [passage(j) for j in head], TRUNCATION)
+            # Un document absent de la réponse garde -inf, que JSON ne sait pas écrire
+            if len(scores) != len(head) or not np.isfinite(scores).all():
+                raise ValueError("scores incomplets")
         except OUTSIDE as e:
             fallbacks["rerank"] += 1
             log.warning("reranker indisponible (%s) : ordre hybride gardé", type(e).__name__)
