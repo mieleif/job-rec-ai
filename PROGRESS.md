@@ -16,7 +16,7 @@ _Dernière mise à jour : 2026-12-01_
 | M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; **hybride BM25 + Qwen3 en production sur le VPS depuis le 01.12** (PR #26) ; pool de 92 entièrement noté : hybride `bm25+qwen3-8b · cv` 0,667 contre `bm25 · cv` 0,578 de nDCG@10, rerankers sans gain | robustesse (un seul CV), latence de l'API Infomaniak ; voir « Prochaines étapes » |
 | M8 · Production | API déployée sur le VPS, checkpoint API 3/3 lors de sa préparation | suivi et livrables restants dans ROADMAP.md |
 
-Tests du projet : 548 réussis (2026-12-01) ; Ruff valide.
+Tests du projet : 550 réussis (2026-12-01) ; Ruff valide.
 
 ## Décisions
 
@@ -29,6 +29,14 @@ Tests du projet : 548 réussis (2026-12-01) ; Ruff valide.
   nom ni coordonnées. Retour arrière : retirer `INFOMANIAK_API_TOKEN` (BM25), ou remettre le
   tag précédent noté en commentaire dans `/opt/job-rec-ai/.env`.
 
+- **2026-12-01 · `match` et `first_seen_after` sur `/recommend`, pour l'alerte quotidienne de
+  DoxAI (choix de Leif : seuil sur l'hybride, pas de modèle de langue).** Le digest du lundi
+  envoyait à chacun ses 3 « meilleures » offres même mauvaises (enseignante → bureau Helvetia) :
+  aucun score servi n'était comparable à un seuil (RRF = rangs). `match` = cosinus Qwen3 moins le
+  cosinus médian du profil sur toutes les offres actives (`Vectors.matches`, aucun appel de
+  plus), `null` en BM25. Calibré sur les 92 offres notées : ≥ 0,30 garde 5 offres (4 notées 2,
+  1 notée 0) et 0,06 % du corpus ; les rerankers sont écartés (une offre notée 0 à 0,82).
+  Chiffres et personas : docs/integration-doxai.md.
 - **2026-11-25 · `/recommend` hybride BM25 + Qwen3-Embedding-8B (choix de Leif, avant les
   notes : ce n'est pas une conclusion de l'évaluation).** Actif seulement avec
   `INFOMANIAK_API_TOKEN`, ≥ 90 % des offres encodées et une réponse en moins de 4 s ; sinon

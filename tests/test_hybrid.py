@@ -276,3 +276,35 @@ def test_plafond_mensuel(tmp_path):
     monthly.check(0.5)
     with pytest.raises(embeddings.BudgetExceeded):
         embeddings.Ledger(path, 1.0).check(0.1)
+
+
+def test_match_ecart_a_la_mediane_du_profil_none_en_bm25(fake, db, monkeypatch):
+    """`match` est comparable à un seuil (le RRF ne l'est pas) ; en BM25 il n'existe pas."""
+    _embed(db)
+    with TestClient(api.create_app(db)) as c:
+        jobs = {j["title"]: j for j in c.post("/recommend", json={"cv_text": CV}).json()}
+    # Analyste et Prévisions sur l'axe du CV, Comptable à côté : la médiane est sur l'axe
+    assert jobs["Analyste"]["match"] == pytest.approx(0, abs=1e-3)
+    assert jobs["Comptable"]["match"] < -0.5
+    monkeypatch.delenv("INFOMANIAK_API_TOKEN")
+    with TestClient(api.create_app(db)) as c:
+        assert all(j["match"] is None for j in c.post("/recommend", json={"cv_text": CV}).json())
+
+
+def test_first_seen_after_seulement_les_offres_nouvelles(fake, db):
+    con = storage.connect(db)
+    job = Job(title="Data analyst", company="Acme", url="https://acme.example/new",
+              location="Genève", description="Données, SQL.", source="workday")
+    storage.upsert_jobs(con, [pipeline.enrich(job)], datetime(2026, 12, 1, 3, 20))
+    con.close()
+    _embed(db)
+    with TestClient(api.create_app(db)) as c:
+        every = c.post("/recommend", json={"cv_text": CV}).json()
+        assert {j["first_seen_at"] for j in every} == {"2026-11-01T00:00:00Z",
+                                                       "2026-12-01T03:20:00Z"}
+        for after in ("2026-12-01T03:00:00Z", "2026-12-01T04:00:00+01:00", "2026-12-01T03:00:00"):
+            new = c.post("/recommend", json={"cv_text": CV, "first_seen_after": after}).json()
+            assert [j["title"] for j in new] == ["Data analyst"], after
+        later = c.post("/recommend", json={"cv_text": CV,
+                                           "first_seen_after": "2026-12-01T03:20:00Z"}).json()
+        assert later == []

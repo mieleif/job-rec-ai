@@ -3,8 +3,9 @@
     GET  /health     → {"status": "ok"}           (le conteneur répond)
     GET  /status     → offres indexées, date de chargement de la base
     POST /recommend  {"cv_text": "...", "k": 10, "cantons": ["GE", "VD"],
-                      "families": ["Data & IA"]}
-                     → [{"job_id", "id", "title", "company", "url", …, "score"}], score décroissant
+                      "families": ["Data & IA"], "first_seen_after": "2026-12-01T03:00:00Z"}
+                     → [{"job_id", "id", "title", "company", "url", …, "score", "first_seen_at",
+                         "match"}], score décroissant
     GET  /jobs       ?q=&cantons=GE,VD&families=Data%20%26%20IA,…&workload_min=&workload_max=
                      &posted_within_days=&page=1&per_page=20&sort=recent|relevance
                      → {"total", "page", "per_page", "companies", "jobs": [JobSummary], "facets"}
@@ -187,6 +188,9 @@ class RecommendRequest(BaseModel):
     cantons: list[str] | None = Field(None, description="Filtre dur, ex. [\"GE\"]")
     families: list[str] | None = Field(
         None, description="Filtre dur sur la famille exacte (OU), ex. [\"Data & IA\"]")
+    first_seen_after: datetime | None = Field(
+        None, description="Seulement les offres apparues après cet instant (ISO 8601 ; sans "
+        "fuseau : UTC), ex. pour les alertes quotidiennes de DoxAI")
 
 
 class Recommendation(BaseModel):
@@ -205,7 +209,11 @@ class Recommendation(BaseModel):
     posted_at: str | None
     publisher_type: str | None
     snippet: str           # ≤ 240 caractères de texte brut, comme sur /jobs
-    score: float
+    score: float           # ordre seulement : pas d'échelle absolue
+    first_seen_at: str | None  # première collecte où l'offre est apparue (UTC, ISO 8601)
+    # Écart du cosinus Qwen3 de l'offre au cosinus médian du profil (recommend.Vectors.matches) :
+    # le seul score comparable à un seuil. None en BM25 (repli) ou pour une offre sans vecteur.
+    match: float | None = None
 
 
 class JobSummary(BaseModel):
@@ -262,6 +270,13 @@ def _labels(value: str | None) -> frozenset[str]:
     """Les valeurs d'un paramètre à virgules (« GE, vd » → {"GE", "vd"}), sans espaces de
     bord ni valeurs vides, casse gardée : les familles sont comparées telles quelles."""
     return frozenset(v.strip() for v in (value or "").split(",") if v.strip())
+
+
+def _utc_iso(moment: datetime) -> str:
+    """Un instant au format de `first_seen_at` (UTC, à la seconde) : comparable en texte."""
+    if moment.tzinfo is not None:
+        moment = moment.astimezone(UTC).replace(tzinfo=None)
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def api_text(cv_text: str) -> str:
@@ -358,13 +373,15 @@ def create_app(db_path: Path | str | None = None) -> FastAPI:
         jobs, ranking = ranked(current, req.cv_text)
         wanted = {c.upper() for c in req.cantons} if req.cantons else None
         families = {f.strip() for f in req.families} if req.families else None
+        after = _utc_iso(req.first_seen_after) if req.first_seen_after else None
         hits = [j for j in jobs if (wanted is None or j["canton"] in wanted)
-                and (families is None or j["family"] in families)]
+                and (families is None or j["family"] in families)
+                and (after is None or (j.get("first_seen_at") or "") > after)]
         if ranking == "hybrid" and reranking and hits:
             hits, ranking = reranked(hits, req.cv_text), "hybrid+rerank"
         hits = hits[:req.k]
-        log.info("recommend %s k=%d cantons=%s families=%s → %d offres en %.0f ms", ranking,
-                 req.k, req.cantons, req.families, len(hits),
+        log.info("recommend %s k=%d cantons=%s families=%s après=%s → %d offres en %.0f ms",
+                 ranking, req.k, req.cantons, req.families, after, len(hits),
                  1000 * (time.perf_counter() - started))
         return [Recommendation(job_id=j["url"], **{f: j.get(f) for f in Recommendation.model_fields
                                                    if f != "job_id"}) for j in hits]
