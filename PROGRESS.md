@@ -16,9 +16,22 @@ _Dernière mise à jour : 2026-12-02_
 | M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; **hybride BM25 + Qwen3 en production sur le VPS depuis le 01.12** (PR #26) ; pool de 92 entièrement noté : hybride `bm25+qwen3-8b · cv` 0,667 contre `bm25 · cv` 0,578 de nDCG@10, rerankers sans gain | robustesse (un seul CV), latence de l'API Infomaniak ; voir « Prochaines étapes » |
 | M8 · Production | API déployée sur le VPS, checkpoint API 3/3 lors de sa préparation | suivi et livrables restants dans ROADMAP.md |
 
-Tests du projet : 551 réussis (2026-12-01) ; Ruff valide.
+Tests du projet : 555 réussis (2026-12-02) ; Ruff valide.
 
 ## Décisions
+
+- **2026-12-02 · Workday bloqué par Cloudflare depuis le VPS ; expiration à 14 jours.** Les
+  « 429 » de Workday ne sont pas une limite de débit : réponse `cf-mitigated: challenge`
+  (défi anti-robot) dès la première requête depuis l'IP du VPS (datacenter), alors que la
+  même requête, même user-agent, répond 200 depuis un poste à domicile. Depuis le 16.11,
+  15 employeurs Workday échouent chaque nuit et Richemont n'a jamais réussi en production.
+  Une pause partagée n'y changerait rien ; contourner le défi (proxy résidentiel, navigateur
+  automatisé, user-agent déguisé) est exclu. Conséquences codées : le client reconnaît le
+  défi et abandonne l'employeur sans réessayer (`BlockedByBotProtection`, volontairement
+  pas une erreur HTTP, pour ne pas vider une collecte via `get_html_or_skip`) ; une offre
+  non revue depuis 14 jours est expirée en fin de collecte complète, même si son employeur
+  est en échec (choix de Leif : 14 plutôt que 7 jours, pour tolérer quelques nuits de
+  panne). Effet attendu en production : 230 offres Workday figées depuis le 16.11 expirées.
 
 - **2026-11-17 · Grands employeurs alémaniques, et filtre suisse de Phenom réparé.** Inventaire
   d'une quarantaine d'employeurs (une page carrière chacun, via le client poli). Ajoutés, car
@@ -550,6 +563,10 @@ Tests du projet : 551 réussis (2026-12-01) ; Ruff valide.
 8. Finir M0 : règles perso dans `CLAUDE.md`, Milestones GitHub.
 
 ## Journal des sessions
+
+- **2026-12-02 (Workday)** : diagnostic des 429 (défi Cloudflare sur l'IP du VPS, pas un
+  débit), `BlockedByBotProtection`, expiration des offres non revues depuis 14 jours
+  (`MAX_UNSEEN`). Ruff valide, 555 tests réussis.
 
 - **2026-12-02 (collecte et README)** : première collecte du VPS avec la PR #29 (1 h 44,
   03:17 → 05:01 UTC) : 4 628 → **4 825 offres actives**, 309 nouvelles, 154 expirées,

@@ -41,6 +41,9 @@ def _cmd_crawl(args, con):
         print(f"  ERREUR  {name:<35} {error}")
     for name, expired in report.suspect:
         print(f"  ALERTE  {name:<35} {expired} offres disparues d'un coup : panne de l'ATS ?")
+    for name, expired in report.stale:
+        print(f"  EXPIRÉ  {name:<35} {expired} offres non revues depuis "
+              f"{pipeline.MAX_UNSEEN.days} jours")
     print(f"\n{len(report.ok)} ok, {len(report.errors)} en erreur, "
           f"{len(report.skipped)} ignorées (sans connecteur : voir `boards`)")
     try:  # les logos ne doivent jamais faire échouer la collecte

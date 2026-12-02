@@ -2,7 +2,8 @@ import httpx
 import pytest
 from fake_ats import transport
 
-from job_rec_ai.http import DisallowedByRobots, PoliteClient
+from job_rec_ai.connectors.base import get_html_or_skip
+from job_rec_ai.http import BlockedByBotProtection, DisallowedByRobots, PoliteClient
 
 
 def make_client(handler, sleeps):
@@ -85,6 +86,32 @@ def test_connexion_coupee_par_le_serveur_reessaie(sleeps):
     with make_client(handler, sleeps) as client:
         assert client.get_json("https://x.example/jobs") == {"ok": True}
     assert len(calls) == 2 and [s for s in sleeps if s >= 2] == [2]  # pause avant de réessayer
+
+
+def test_defi_cloudflare_abandonne_sans_reessayer(sleeps):
+    """Workday depuis le VPS (02.12.2026) : 429 + « cf-mitigated: challenge » dès la 1re requête."""
+    calls = []
+
+    def handler(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        calls.append(1)
+        return httpx.Response(429, headers={"cf-mitigated": "challenge"}, text="<html>")
+
+    with make_client(handler, sleeps) as client, pytest.raises(BlockedByBotProtection):
+        client.post_json("https://x.example/jobs", {})
+    assert len(calls) == 1 and not [s for s in sleeps if s >= 2]
+
+
+def test_defi_cloudflare_sur_une_annonce_fait_echouer_l_entreprise():
+    """Pas d'« annonce ignorée » : une collecte vidée expirerait toutes les offres."""
+    def handler(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(403, headers={"cf-mitigated": "challenge"})
+
+    with make_client(handler, []) as client, pytest.raises(BlockedByBotProtection):
+        get_html_or_skip(client, "https://x.example/job/1")
 
 
 def test_panne_reseau_persistante_finit_par_echouer(sleeps):

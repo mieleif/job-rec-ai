@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -195,6 +195,8 @@ def test_crawl_signale_les_suspects(con, client, tmp_path, monkeypatch):
     # Deux collectes à heures fixes (le vrai fetch horodate à la seconde : trop serré ici)
     payloads = iter([_payload(["1", "2"], at="2026-10-01T06:00:00+00:00"), _payload([])])
     monkeypatch.setattr(pipeline, "fetch_company", lambda company, client: next(payloads))
+    # Collectes datées d'octobre mais lancées aujourd'hui : sans ça, MAX_UNSEEN les expirerait
+    monkeypatch.setattr(pipeline, "MAX_UNSEEN", timedelta(days=3650))
     companies = [{**COMPANIES[1], "company": "Acme", "ats": "greenhouse"}]
     assert pipeline.crawl(con, companies, client, raw_dir=tmp_path).suspect == []
     assert pipeline.crawl(con, companies, client, raw_dir=tmp_path).suspect == [("Acme", 2)]
@@ -278,3 +280,21 @@ def test_lonza_collectable():
     from job_rec_ai.companies import load_companies
     lonza = next(c for c in load_companies() if c["company"] == "Lonza")
     assert pipeline.skip_reason(lonza) is None
+
+
+def test_offres_non_revues_depuis_14_jours_expirees(con, client, tmp_path):
+    """Workday bloqué depuis le VPS : sans ce filet, ses offres restaient actives pour toujours."""
+    vieille = datetime.now() - timedelta(days=16)
+    storage.upsert_jobs(con, [pipeline.enrich(_job(1)), pipeline.enrich(_job(2))], vieille)
+    report = pipeline.crawl(con, [dict(c) for c in COMPANIES[2:3]], client, raw_dir=tmp_path)
+    assert [name for name, _ in report.errors] == ["Panne SA"]
+    assert report.stale == [("Acme", 2)]
+    assert _count(con, "active") == 0
+
+
+def test_collecte_partielle_n_expire_pas_les_autres(con, client, tmp_path):
+    storage.upsert_jobs(con, [pipeline.enrich(_job(1))], datetime.now() - timedelta(days=16))
+    report = pipeline.crawl(con, [dict(c) for c in COMPANIES], client, raw_dir=tmp_path,
+                            only=["Acme Recherche"])
+    assert report.stale == []
+    assert _count(con, "url = 'https://acme.example/jobs/1' AND active") == 1

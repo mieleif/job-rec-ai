@@ -7,7 +7,8 @@
   rediriger vers un autre hôte, qui a son propre robots.txt) ;
 - 429 (trop de requêtes), 5xx et pannes réseau passagères (connexion qui n'aboutit pas) :
   on attend (Retry-After si fourni, sinon backoff exponentiel 2 s, 4 s, 8 s…) puis on
-  réessaie, un nombre limité de fois.
+  réessaie, un nombre limité de fois ;
+- défi anti-robot (Cloudflare) : on abandonne sans réessayer ni chercher à le contourner.
 
 httpx plutôt que requests : même API, mais timeouts par défaut, HTTP/2, et un
 MockTransport qui permet de tester tout ça sans réseau.
@@ -33,6 +34,16 @@ RETRY_ERRORS = (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout,
 
 class DisallowedByRobots(Exception):
     """robots.txt interdit cette URL à notre user-agent : on ne la demande pas."""
+
+
+class BlockedByBotProtection(Exception):
+    """Le site répond par un défi anti-robot (Cloudflare : en-tête « cf-mitigated: challenge »).
+
+    Ce n'est pas une limite de débit : réessayer ne sert à rien (Workday depuis l'IP du VPS,
+    02.12.2026 : défi dès la première requête), et on ne contourne pas un défi. On abandonne
+    l'entreprise tout de suite. Volontairement pas une HTTPStatusError : get_html_or_skip
+    ignore les 4xx d'une annonce, ce qui viderait la collecte et expirerait ses offres.
+    """
 
 
 class PoliteClient:
@@ -106,6 +117,9 @@ class PoliteClient:
                     raise
                 self._sleep(2 ** (attempt + 1))
                 continue
+            if response.headers.get("cf-mitigated") == "challenge":
+                raise BlockedByBotProtection(f"défi anti-robot Cloudflare ({response.status_code}) "
+                                             f": {url}")
             if response.status_code not in RETRY_STATUSES or attempt == self.max_retries:
                 return response
             self._sleep(_retry_after(response) or 2 ** (attempt + 1))
