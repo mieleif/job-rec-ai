@@ -78,7 +78,10 @@ def get_html_or_skip(client: PoliteClient, url: str) -> str | None:
     try:
         return client.get_html(url)
     except (httpx.HTTPStatusError, DisallowedByRobots) as exc:
-        if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code >= 500:
+        # 429 persistant (après les nouvelles tentatives) : le site nous freine, l'annonce
+        # n'a pas disparu ; l'ignorer viderait la collecte et expirerait toutes les offres
+        if isinstance(exc, httpx.HTTPStatusError) and (
+                exc.response.status_code >= 500 or exc.response.status_code == 429):
             raise
         log.warning("annonce ignorée %s : %s", url, exc)
         return None

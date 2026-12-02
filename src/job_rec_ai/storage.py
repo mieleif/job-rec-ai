@@ -186,6 +186,21 @@ def expire_missing(con, company: str, source: str, seen_at: datetime) -> int:
     return count
 
 
+def expire_stale(con, before: datetime) -> list[tuple[str, int]]:
+    """Désactive les offres que plus aucune collecte n'a revues depuis `before`.
+
+    Le filet de sécurité de expire_missing : un employeur dont la collecte échoue chaque
+    nuit (Workday bloqué par Cloudflare depuis le VPS, 16.11.2026) n'expire jamais ses offres,
+    et des annonces peut-être fermées restaient servies à DoxAI. Renvoie (entreprise, nombre).
+    """
+    return con.execute(
+        """WITH stale AS (UPDATE jobs SET active = FALSE
+                          WHERE active AND last_seen < ? RETURNING company)
+           SELECT company, count(*) FROM stale GROUP BY company ORDER BY 2 DESC, 1""",
+        [before],
+    ).fetchall()
+
+
 def deactivate(con, urls: list[str]) -> None:
     """Désactive ces offres (sorties du périmètre après un changement de règles)."""
     if urls:
