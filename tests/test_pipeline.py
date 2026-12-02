@@ -286,10 +286,11 @@ def test_offres_non_revues_depuis_14_jours_expirees(con, client, tmp_path):
     """Workday bloqué depuis le VPS : sans ce filet, ses offres restaient actives pour toujours."""
     vieille = datetime.now() - timedelta(days=16)
     storage.upsert_jobs(con, [pipeline.enrich(_job(1)), pipeline.enrich(_job(2))], vieille)
-    report = pipeline.crawl(con, [dict(c) for c in COMPANIES[2:3]], client, raw_dir=tmp_path)
+    # une entreprise réussit (Acme Recherche), une échoue (Panne SA) : le filet s'applique
+    report = pipeline.crawl(con, [dict(c) for c in COMPANIES[1:3]], client, raw_dir=tmp_path)
     assert [name for name, _ in report.errors] == ["Panne SA"]
     assert report.stale == [("Acme", 2)]
-    assert _count(con, "active") == 0
+    assert _count(con, "company = 'Acme' AND active") == 0
 
 
 def test_collecte_partielle_n_expire_pas_les_autres(con, client, tmp_path):
@@ -298,3 +299,11 @@ def test_collecte_partielle_n_expire_pas_les_autres(con, client, tmp_path):
                             only=["Acme Recherche"])
     assert report.stale == []
     assert _count(con, "url = 'https://acme.example/jobs/1' AND active") == 1
+
+
+def test_collecte_sans_aucun_succes_n_expire_rien(con, client, tmp_path):
+    """Réseau du VPS coupé après un long arrêt : ne pas vider le catalogue d'un coup."""
+    storage.upsert_jobs(con, [pipeline.enrich(_job(1))], datetime.now() - timedelta(days=16))
+    report = pipeline.crawl(con, [dict(c) for c in COMPANIES[2:3]], client, raw_dir=tmp_path)
+    assert report.ok == [] and report.stale == []
+    assert _count(con, "active") == 1

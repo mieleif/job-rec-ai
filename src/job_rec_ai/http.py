@@ -117,9 +117,8 @@ class PoliteClient:
                     raise
                 self._sleep(2 ** (attempt + 1))
                 continue
-            if response.headers.get("cf-mitigated") == "challenge":
-                raise BlockedByBotProtection(f"défi anti-robot Cloudflare ({response.status_code}) "
-                                             f": {url}")
+            if _is_challenge(response):
+                raise BlockedByBotProtection(f"défi anti-robot ({response.status_code}) : {url}")
             if response.status_code not in RETRY_STATUSES or attempt == self.max_retries:
                 return response
             self._sleep(_retry_after(response) or 2 ** (attempt + 1))
@@ -139,6 +138,21 @@ class PoliteClient:
         response = self._send("POST", url, json=payload, **kwargs)
         response.raise_for_status()
         return response.json()
+
+
+# Marqueurs de la page de défi Cloudflare, quand l'en-tête cf-mitigated manque (anciennes
+# configurations). Les autres fournisseurs (Akamai, DataDome) ne sont pas reconnus.
+_CHALLENGE_MARKERS = ("cf-chl", "<title>Just a moment...</title>")
+
+
+def _is_challenge(response: httpx.Response) -> bool:
+    """Défi anti-robot plutôt que vraie réponse (refus ou limite de débit)."""
+    if response.headers.get("cf-mitigated") == "challenge":
+        return True
+    if response.status_code not in (403, 429, 503):
+        return False
+    head = response.text[:5000]
+    return any(marker in head for marker in _CHALLENGE_MARKERS)
 
 
 def _retry_after(response: httpx.Response) -> float | None:

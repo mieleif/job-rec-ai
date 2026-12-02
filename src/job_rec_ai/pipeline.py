@@ -171,8 +171,14 @@ def crawl(con, companies: list[dict], client: PoliteClient, raw_dir: Path = RAW_
                         fetched=len(payload["postings"]), loaded=result.loaded,
                         error=f"{result.expired} offres disparues d'un coup"
                         if result.suspect else None)
-    if not wanted:  # une collecte partielle ne dit rien des autres employeurs
+    # Une collecte partielle ne dit rien des autres employeurs ; une collecte sans AUCUN
+    # succès (réseau du VPS coupé, après un arrêt de plus de 14 jours) ne prouve rien non
+    # plus, et viderait tout le catalogue d'un coup.
+    if not wanted and report.ok:
         report.stale = storage.expire_stale(con, started - MAX_UNSEEN)
+    elif not wanted:
+        log.warning("aucune entreprise collectée : expiration à %d jours suspendue",
+                    MAX_UNSEEN.days)
     storage.finish_crawl(con, started)  # pas dans un finally : un arrêt doit rester visible
     return report
 

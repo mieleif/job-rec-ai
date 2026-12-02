@@ -30,8 +30,8 @@ Où on en est, et les décisions prises : **[PROGRESS.md](PROGRESS.md)**.
 **En production (collecte du 2 décembre 2026) : 4 825 offres actives**, 26 cantons, 68
 employeurs, toutes encodées pour l'hybride. Roche, ABB, Swiss Re, Kuehne+Nagel et Clariant,
 ajoutés la veille, en apportent 215. Limite connue : 15 employeurs sur Workday (Lonza,
-Julius Baer, Richemont…) sont refusés en 429 (trop de requêtes) ; leurs offres de la
-collecte précédente restent actives.
+Julius Baer, Richemont…) sont bloqués par le défi anti-robot de Cloudflare depuis l'IP du VPS ;
+leurs offres expirent 14 jours après leur dernière collecte réussie.
 
 Première mesure, locale, des 15–16 novembre 2026 : **1 692 → 5 046 offres actives
 (+198,2 %)** en passant de la Suisse romande à toute la Suisse.

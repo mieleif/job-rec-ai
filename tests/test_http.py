@@ -114,6 +114,28 @@ def test_defi_cloudflare_sur_une_annonce_fait_echouer_l_entreprise():
         get_html_or_skip(client, "https://x.example/job/1")
 
 
+def test_defi_cloudflare_reconnu_a_sa_page_sans_l_en_tete():
+    def handler(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(403, text="<html><title>Just a moment...</title>"
+                                        "<script src='/cdn-cgi/challenge-platform/cf-chl'>")
+
+    with make_client(handler, []) as client, pytest.raises(BlockedByBotProtection):
+        client.get_html("https://x.example/job/1")
+
+
+def test_annonce_freinee_par_429_fait_echouer_l_entreprise(sleeps):
+    """Un 429 qui persiste n'est pas une annonce disparue : ne pas vider la collecte."""
+    def handler(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404)
+        return httpx.Response(429)
+
+    with make_client(handler, sleeps) as client, pytest.raises(httpx.HTTPStatusError):
+        get_html_or_skip(client, "https://x.example/job/1")
+
+
 def test_panne_reseau_persistante_finit_par_echouer(sleeps):
     def handler(request):
         raise httpx.ConnectError("hôte injoignable", request=request)
