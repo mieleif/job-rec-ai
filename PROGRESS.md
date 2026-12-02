@@ -3,14 +3,14 @@
 Le carnet de bord du projet : où on en est, ce qu'on a décidé et pourquoi, la suite.
 Les tâches cochables restent dans [ROADMAP.md](ROADMAP.md) ; ce fichier ne les recopie pas.
 
-_Dernière mise à jour : 2026-12-01_
+_Dernière mise à jour : 2026-12-02_
 
 ## Où on en est
 
 | Étape | Checkpoint | Ce qui reste |
 |---|---|---|
 | M0 · Setup | 9/9 (avec une note locale, voir « Contraintes ») | règles perso dans `CLAUDE.md`, Milestones GitHub, questions de contrôle |
-| M1 · Collecte | **8/8** (fixtures réelles pour les 13 connecteurs) | **5 046 offres actives**, 26 cantons, 64 sources avec des annonces (collecte locale du 15–16.11). VPS à mettre à jour ; note HTTP et questions de contrôle restantes |
+| M1 · Collecte | **8/8** (fixtures réelles pour les 13 connecteurs) | **4 825 offres actives** en production, 26 cantons, 68 employeurs (collecte du 02.12) ; 15 sources Workday en 429 ; note HTTP et questions de contrôle restantes |
 | M2 · Pipeline | 7/7 (livrable : [notebook « 5 graphiques »](notebooks/marche-emploi.ipynb)) | timer actif sur le VPS (03:17 UTC) ; note ETL/ELT, questions de contrôle |
 | M3 · Baseline | code 6/6 ; BM25 en production (`recommend`), nDCG@10 0,779 sur 38 offres notées | 3-4 CV anonymisés de plus, note « mesurer avant d'optimiser », questions de contrôle |
 | M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; **hybride BM25 + Qwen3 en production sur le VPS depuis le 01.12** (PR #26) ; pool de 92 entièrement noté : hybride `bm25+qwen3-8b · cv` 0,667 contre `bm25 · cv` 0,578 de nDCG@10, rerankers sans gain | robustesse (un seul CV), latence de l'API Infomaniak ; voir « Prochaines étapes » |
@@ -550,6 +550,14 @@ Tests du projet : 551 réussis (2026-12-01) ; Ruff valide.
 8. Finir M0 : règles perso dans `CLAUDE.md`, Milestones GitHub.
 
 ## Journal des sessions
+
+- **2026-12-02 (collecte et README)** : première collecte du VPS avec la PR #29 (1 h 44,
+  03:17 → 05:01 UTC) : 4 628 → **4 825 offres actives**, 309 nouvelles, 154 expirées,
+  68 employeurs, 26 cantons, 43 sans canton ; toutes encodées (0,02 CHF). Nouveaux employeurs :
+  Roche 134, ABB 47, Swiss Re 25, Kuehne+Nagel 7, Clariant 2. Les 429 de Workday
+  persistent : 15 sources en échec (Lonza, Julius Baer, Richemont, PwC, HP…), plus
+  Specitec (robots.txt) ; leurs offres précédentes restent actives. README remis à jour
+  (hybride en production, M4 et M6, `/status`, `/recommend`, commandes `embed` et `eval --api`).
 
 - **2026-12-01 (déploiement PR #29)** : VPS passé de `4fd8e2b` à `ab3e6f5` (sauvegarde
   `.env.bak-20261201-ab3e6f5`), API saine en ~14 s ; `/status` : `hybrid`, 4 628 offres et
