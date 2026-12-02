@@ -568,6 +568,12 @@ Tests du projet : 558 réussis (2026-12-02) ; Ruff valide.
 
 ## Journal des sessions
 
+- **2026-12-02 (déploiement PR #32)** : VPS passé de `ab3e6f5` à `902b6cc` (sauvegarde
+  `.env.bak-20261202-902b6cc`), API saine en ~18 s, `hybrid`, 4 825 offres, 312 Mo sur 768.
+  Première expiration à 14 jours attendue à la collecte du 03.12 (230 offres Workday).
+  Suite décidée : demander une clé Adzuna pour mesurer la couverture des 15 employeurs
+  Workday bloqués (Adzuna servait jusqu'ici d'étalon, pas de source).
+
 - **2026-12-02 (Workday)** : diagnostic des 429 (défi Cloudflare sur l'IP du VPS, pas un
   débit), `BlockedByBotProtection`, expiration des offres non revues depuis 14 jours
   (`MAX_UNSEEN`), puis corrections de la revue (garde-fou sans succès, 429 sur une
