@@ -551,6 +551,11 @@ Tests du projet : 551 réussis (2026-12-01) ; Ruff valide.
 
 ## Journal des sessions
 
+- **2026-12-01 (déploiement PR #29)** : VPS passé de `4fd8e2b` à `ab3e6f5` (sauvegarde
+  `.env.bak-20261201-ab3e6f5`), API saine en ~14 s ; `/status` : `hybrid`, 4 628 offres et
+  vecteurs, 0 repli ; 327 Mo sur 768. Image vérifiée : les 5 employeurs sont dans
+  `/app/companies.csv`, Phenom sans `s=1`. Premier effet attendu à la collecte du 02.12.
+
 - **2026-12-01** (employeurs alémaniques) : ajout de Roche, ABB, Kuehne+Nagel (Phenom),
   Swiss Re et Clariant (SuccessFactors) ; Phenom ne trie plus (« s=1 » annulait le filtre
   suisse), pagination vérifiée stable sur Roche (136 offres = totalHits, deux parcours
