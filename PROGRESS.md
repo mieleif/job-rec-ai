@@ -20,6 +20,22 @@ Tests du projet : 558 réussis (2026-12-02) ; Ruff valide.
 
 ## Décisions
 
+- **2026-12-02 · Adzuna testé pour les 15 employeurs Workday bloqués : étalon, pas source.**
+  15 appels sur les 25 gratuits (réponses dans le scratchpad, non versionnées). Exception
+  robots.txt validée : `api.adzuna.com` a « Disallow: / », mais c'est une API avec clé et
+  conditions acceptées ; `check_robots=False` seulement pour Adzuna (aussi dans
+  `benchmark.py`, qui était bloqué de la même façon). Couverture, offres de l'employeur
+  parmi les 50 premiers résultats (nous, dernière collecte réussie) : Richemont 49 sur 268
+  résultats (141), Lombard Odier 49 (51), Julius Baer 47 (2 : à creuser, notre filtre Workday
+  en rate peut-être), Lonza 23 sur 311 (jamais collecté), Medtronic 13 (6), WEF 9 (15),
+  PwC 6 (11), HPE 5 (4), HP 4 (0), Ferring 4 (1), Alcon 3 (6), Gunvor 3 (3), Edwards 2 (2),
+  Fonds mondial 2 (15), Temenos 0 (0). Qualité : description tronquée à 500 caractères
+  (toutes), lien via adzuna.ch (toutes), lieu « Schweiz » seul pour 35 % (canton reconnu
+  pour 229 sur 352), un tiers des offres de plus de 60 jours. Conditions : l'offre gratuite
+  sert à évaluer ; un produit qui génère des revenus ou des candidatures demande une
+  licence après 14 jours, et chaque annonce affichée doit porter le label « Adzuna ».
+  Conclusion : pas de connecteur Adzuna pour DoxAI sans licence négociée.
+
 - **2026-12-02 · Workday bloqué par Cloudflare depuis le VPS ; expiration à 14 jours.** Les
   « 429 » de Workday ne sont pas une limite de débit : réponse `cf-mitigated: challenge`
   (défi anti-robot) dès la première requête depuis l'IP du VPS (datacenter), alors que la
@@ -567,6 +583,9 @@ Tests du projet : 558 réussis (2026-12-02) ; Ruff valide.
 8. Finir M0 : règles perso dans `CLAUDE.md`, Milestones GitHub.
 
 ## Journal des sessions
+
+- **2026-12-02 (Adzuna)** : doc et conditions lues, 15 appels de test (10 restants),
+  analyse de couverture et de qualité ; exception robots.txt pour l'API Adzuna.
 
 - **2026-12-02 (déploiement PR #32)** : VPS passé de `ab3e6f5` à `902b6cc` (sauvegarde
   `.env.bak-20261202-902b6cc`), API saine en ~18 s, `hybrid`, 4 825 offres, 312 Mo sur 768.
