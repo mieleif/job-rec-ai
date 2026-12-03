@@ -33,6 +33,7 @@ MAX_PAGES = 250  # garde-fou : 5 000 offres
 # Offre multi-sites : la liste affiche « 3 Locations », il faut le détail pour trancher
 _MULTI = re.compile(r"^\d+\s+(locations|sites|lieux|standorte)$", re.IGNORECASE)
 _LOCALE = re.compile(r"^[a-z]{2}-[A-Z]{2}$")
+_COUNTRY_FACETS = {"locationcountry", "country"}  # noms de facette pays, en minuscules sans « _ »
 
 
 def api_base(board: str) -> str:
@@ -70,8 +71,13 @@ def target_facets(facets: list[dict], keep: LocationFilter) -> dict[str, list[st
     « CH-GVA-01 »), et conclure « rien ici » expirerait toutes les offres de l'employeur.
     """
     flat = _facet_values(facets)
-    for name, matches in (("locationCountry", lambda d: d == TARGET_COUNTRY),
-                          ("locations", keep)):
+    # Le nom de la facette pays varie selon le board : locationCountry, Location_Country
+    # (Julius Baer, HP, Ferring), Country (Edwards). Sans elle, on parcourait le monde
+    # entier : 904 offres chez HP pour en trouver 3 suisses.
+    countries = [n for n in flat if re.sub(r"[^a-z]", "", n.lower()) in _COUNTRY_FACETS]
+    candidates = [(n, lambda d: d == TARGET_COUNTRY) for n in countries]
+    candidates.append(("locations", keep))
+    for name, matches in candidates:
         ids = [v["id"] for v in flat.get(name, []) if matches(v.get("descriptor"))]
         if ids:
             return {name: ids}

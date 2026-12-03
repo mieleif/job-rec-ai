@@ -87,6 +87,12 @@ def _facets(*leaves, parameter="locationCountry"):
     (_facets(("ge", "Genève"), ("zh", "Zürich"), ("nyon", "Nyon, Vaud"), parameter="locations"),
      {"locations": ["ge", "zh", "nyon"]}),
     ([], None),  # pas de facette de lieu : on parcourt tout
+    # le nom de la facette pays varie selon le board (inventaire du 03.12.2026)
+    (_facets(("ch", "Switzerland"), parameter="Location_Country"),  # Julius Baer, HP, Ferring
+     {"Location_Country": ["ch"]}),
+    (_facets(("ch", "Switzerland"), parameter="Country"), {"Country": ["ch"]}),  # Edwards
+    # une facette de région n'est pas un pays (Location_Region_State_Province)
+    (_facets(("ch", "Switzerland"), parameter="Location_Region_State_Province"), None),
 ])
 def test_workday_facettes_de_lieu(facets, expected):
     from job_rec_ai.connectors.workday import target_facets
