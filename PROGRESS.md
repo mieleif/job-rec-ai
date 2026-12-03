@@ -3,7 +3,7 @@
 Le carnet de bord du projet : où on en est, ce qu'on a décidé et pourquoi, la suite.
 Les tâches cochables restent dans [ROADMAP.md](ROADMAP.md) ; ce fichier ne les recopie pas.
 
-_Dernière mise à jour : 2026-12-02_
+_Dernière mise à jour : 2026-12-03_
 
 ## Où on en est
 
@@ -16,9 +16,22 @@ _Dernière mise à jour : 2026-12-02_
 | M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; **hybride BM25 + Qwen3 en production sur le VPS depuis le 01.12** (PR #26) ; pool de 92 entièrement noté : hybride `bm25+qwen3-8b · cv` 0,667 contre `bm25 · cv` 0,578 de nDCG@10, rerankers sans gain | robustesse (un seul CV), latence de l'API Infomaniak ; voir « Prochaines étapes » |
 | M8 · Production | API déployée sur le VPS, checkpoint API 3/3 lors de sa préparation | suivi et livrables restants dans ROADMAP.md |
 
-Tests du projet : 558 réussis (2026-12-02) ; Ruff valide.
+Tests du projet : 561 réussis (2026-12-03) ; Ruff valide.
 
 ## Décisions
+
+- **2026-12-03 · Ce qu'Adzuna apporte vraiment ; facettes pays de Workday.** Rapprochées
+  par titre des 297 offres que la production a vues chez ces 15 employeurs, les 219 offres
+  Adzuna donnent 99 déjà vues et ~95 nouvelles de moins de 60 jours (Julius Baer 35,
+  Lonza 18, Richemont 12 ; minimum, car une seule page de 50 lue par employeur). Le « trou »
+  Julius Baer n'en était pas un : en local, le connecteur en trouve 63 (66 le 15.11) ; le
+  « 2 » de la production date de l'époque romande (Genève seule), et depuis le passage à
+  toute la Suisse le VPS n'a jamais pu collecter Workday (Cloudflare). L'inventaire des
+  boards a trouvé un vrai défaut d'efficacité : la facette pays porte trois noms
+  (`locationCountry`, `Location_Country`, `Country`) et seul le premier était reconnu ;
+  HP faisait parcourir 904 offres pour 3 suisses, Julius Baer 195 pour 63, Edwards 375
+  pour 3. Corrigé. Au passage : Lonza a 212 offres en Suisse et Richemont 208, nos deux
+  plus gros manques, tous deux bloqués depuis le VPS.
 
 - **2026-12-02 · Adzuna testé pour les 15 employeurs Workday bloqués : étalon, pas source.**
   15 appels sur les 25 gratuits (réponses dans le scratchpad, non versionnées). Exception
@@ -26,8 +39,8 @@ Tests du projet : 558 réussis (2026-12-02) ; Ruff valide.
   conditions acceptées ; `check_robots=False` seulement pour Adzuna (aussi dans
   `benchmark.py`, qui était bloqué de la même façon). Couverture, offres de l'employeur
   parmi les 50 premiers résultats (nous, dernière collecte réussie) : Richemont 49 sur 268
-  résultats (141), Lombard Odier 49 (51), Julius Baer 47 (2 : à creuser, notre filtre Workday
-  en rate peut-être), Lonza 23 sur 311 (jamais collecté), Medtronic 13 (6), WEF 9 (15),
+  résultats (141), Lombard Odier 49 (51), Julius Baer 47 (2 : chiffre de l'époque romande, voir
+  l'entrée du 03.12), Lonza 23 sur 311 (jamais collecté), Medtronic 13 (6), WEF 9 (15),
   PwC 6 (11), HPE 5 (4), HP 4 (0), Ferring 4 (1), Alcon 3 (6), Gunvor 3 (3), Edwards 2 (2),
   Fonds mondial 2 (15), Temenos 0 (0). Qualité : description tronquée à 500 caractères
   (toutes), lien via adzuna.ch (toutes), lieu « Schweiz » seul pour 35 % (canton reconnu
@@ -583,6 +596,11 @@ Tests du projet : 558 réussis (2026-12-02) ; Ruff valide.
 8. Finir M0 : règles perso dans `CLAUDE.md`, Milestones GitHub.
 
 ## Journal des sessions
+
+- **2026-12-03 (Workday)** : collecte du 03.12 : 232 offres expirées par la règle des
+  14 jours (Richemont 141, Lombard Odier 51, WEF 15, Specitec 12, PwC 11, Julius Baer 2).
+  Apports réels d'Adzuna mesurés ; facettes pays Workday reconnues sous leurs trois noms.
+  Ruff valide, 561 tests réussis.
 
 - **2026-12-02 (Adzuna)** : doc et conditions lues, 15 appels de test (10 restants),
   analyse de couverture et de qualité ; exception robots.txt pour l'API Adzuna.
