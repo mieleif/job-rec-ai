@@ -262,6 +262,21 @@ def test_offres_d_agence_marquees(con, tmp_path):
     assert dict(storage.counts(con, "publisher_type")) == {"employeur": 1, "agence": 1}
 
 
+def test_canton_de_repli_pas_pour_une_agence(con):
+    # « Schweiz » sans ville : le siège de l'agence (ZH) ne dit rien du lieu de travail
+    storage.upsert_companies(con, [
+        {"company": "Canton SA", "sector": "x", "canton": "GE", "ats": "jsonld",
+         "publisher_type": "employeur"},
+        {"company": "Placement SA", "sector": "x", "canton": "ZH", "ats": "jsonld",
+         "publisher_type": "agence"}])
+    jobs = [_job(n).model_copy(update={"company": company, "source": "jsonld",
+                                       "location": "Schweiz, CH"})
+            for n, company in enumerate(("Canton SA", "Placement SA"), start=1)]
+    storage.upsert_jobs(con, [pipeline.enrich(j) for j in jobs], datetime(2026, 10, 1))
+    assert {r["company"]: r["canton"] for r in storage.search(con)} == {
+        "Canton SA": "GE", "Placement SA": None}
+
+
 def test_entreprise_exclue():
     company = {**COMPANIES[0], "blocked": "robots.txt interdit le site"}
     assert pipeline.skip_reason(company) == "exclue : robots.txt interdit le site"
