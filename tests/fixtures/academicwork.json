@@ -1,0 +1,402 @@
+{
+ "ats": "academicwork",
+ "company": "Academic Work",
+ "board": "https://www.academicwork.ch/sitemap.xml",
+ "fetched_at": "2026-12-11T13:49:00+00:00",
+ "postings": [
+  {
+   "url": "https://www.academicwork.ch/offres-emploi/j/ai-solutions-analyst--100-pour-une-banque-prive-/AFD0FM",
+   "advert": {
+    "shortAdvertId": "AFD0FM",
+    "advertTitle": "AI Solutions Analyst à 100% pour une banque privée !",
+    "advertText": {
+     "leadIn": "Tu possèdes une formation en ingénierie, data analytics ou business management et tu as un fort intérêt pour l'IA ? Tu as déjà effectué des projets professionnels ou personnels en IA ? Tu maîtrises l'automatisation et l'utilisation de Python &amp; SQL ? Alors ce poste est fait pour toi !",
+     "yourNewWorkplace": {
+      "title": "A propos du rôle",
+      "text": "Notre client, une banque privée renommée à Genève, est à la recherche d'un profil afin d'accompagner ses équipes opérationnelles au développement de solutions informatiques en utilisant les outils IA. Tu intègreras une équipe IT &amp; Business avec pour but d'analyser les problématiques opérationnelles, définir et développer une solution puis de l'améliorer en fonction des retours des équipes métiers. C'est un poste où tu seras accompagné par des experts IT et où tu pourras développer des projets concrets avec l'IA !"
+     },
+     "workTasks": {
+      "title": "Tâches",
+      "text": "- Gérer des projets de bout en bout, de l'analyse du besoin jusqu'à la version testée.  \r\n- Collaborer avec les équipes métiers et de gestion pour comprendre leurs processus.  \r\n- Utiliser des outils d'IA comme Claude pour concevoir des automatisations et des prototypes.  \r\n- Vérifier et valider la pertinence des résultats générés par l'IA par rapport aux données sources.  \r\n- Documenter les expérimentations et partager les retours d'expérience avec l'équipe."
+     },
+     "requirements": {
+      "title": "Nous cherchons",
+      "text": "- Tu possèdes une formation supérieure dans un domaine scientifique ou quantitatif.\n- Tu as une première expérience professionnelle en banque, finance ou analyse de données\n- Les outils IA n'ont pas de secret pour toi \n- Tu possèdes des compétences de base en programmation Python et en requêtes SQL\n- Tu es très à l'aise en anglais (B2/C1 minimum)\n\n\n\nMais surtout, tu es une personne curieuse intellectuellement, qui apprécie les nouvelles technologies et qui sait travailler de manière structurée en équipe. Si cette description te correspond, alors postule !\r\n\r\n## Notre processus de recrutement\n\nCe processus de recrutement est géré par Academic Work et notre client souhaite que toutes les questions concernant le poste soient adressées à Academic Work.\n\nNotre processus de sélection est continu et l'annonce peut être clôturée avant la fin du processus de recrutement si nous sommes passés à la phase suivante. \nLe processus comprend des tests qui sont des outils permettant de trouver le bon talent pour le bon poste, de favoriser l'égalité, la diversité et un processus équitable."
+     },
+     "clientInformation": null
+    },
+    "language": "fr",
+    "publishTimestamp": "2026-12-10T07:18:06.764Z",
+    "locations": [
+     {
+      "id": "openaddresses:address:ch/geneva-addresses-state:61ac4fccd48d39d6",
+      "city": "Carouge GE",
+      "country": "CH",
+      "coordinates": {
+       "lat": 46.188895,
+       "lon": 6.131385
+      }
+     }
+    ],
+    "locationCity": "Carouge GE",
+    "jobCategory": {
+     "id": "2084a48c-dcf4-4d8d-86ad-40be7cab5983",
+     "label": "Développement Système"
+    },
+    "role": {
+     "id": "6732ea5f-3553-4923-b89a-a02be8427988",
+     "label": "Ingénieur en IA"
+    },
+    "jobType": {
+     "id": "staffing",
+     "label": "Mission"
+    },
+    "workExtent": {
+     "id": "fullTime",
+     "label": "Temps plein"
+    },
+    "summary": {
+     "companyName": null,
+     "locationCity": {
+      "title": "Localisation",
+      "text": "Carouge GE"
+     },
+     "startDate": {
+      "title": "Date de début",
+      "text": "Février/Mars 2027"
+     },
+     "workExtent": {
+      "title": "Durée",
+      "text": "Temps plein, 100% - 1 an prolongeable "
+     },
+     "jobType": {
+      "title": "Type de travail",
+      "text": "Mission"
+     },
+     "other": {
+      "title": "Autres",
+      "text": "Possibilité de télétravail"
+     },
+     "greenJob": null
+    }
+   }
+  },
+  {
+   "url": "https://www.academicwork.ch/offres-emploi/j/account-manager-pour-academic-work-lausanne-/EUEDA9",
+   "advert": {
+    "shortAdvertId": "EUEDA9",
+    "advertTitle": "Account Manager pour Academic Work Lausanne ! ",
+    "advertText": {
+     "leadIn": "Tu cherches une entreprise prête à parier sur ton potentiel brut ?  Tu as un tempérament de compétiteur et tu vois le développement B2B comme un véritable jeu de stratégie ? Chez Academic Work, ton CV importe peu, c'est ta force de conviction et ton ambition qui comptent. Viens te prouver de quoi tu es capable : relève le défi et passe le test !",
+     "yourNewWorkplace": {
+      "title": "A propos du rôle",
+      "text": "**Don’t leave fit to chance !** Chez Academic Work, nous sommes les experts du recrutement des professionnels en début de carrière, avec une ambition claire : devenir LE leader de la prédiction de performance.\n\nDepuis près de 30 ans, nous déployons notre expertise dans 6 pays. Nous continuons notre croissance, et c'est pourquoi nous recherchons deux Account Managers pour renforcer notre équipe genevoise. \n\n**Notre bureau de Lausanne** est composé de 15 collaborateurs animés par une culture de l'ambition et de plus de 100 consultants que nous sommes fiers d’accompagner chaque mois. Ce qui nous distingue ? Une culture d’entreprise forte, un engagement sans faille de nos collaborateurs, et une satisfaction client qui nous motive chaque jour à aller plus loin. \n\nAlors, prêt(e) à faire la différence ?\n\n  \n"
+     },
+     "workTasks": {
+      "title": "Tâches",
+      "text": "### **Tes missions :**\n\nLe rôle d'Account Manager est un savant mélange de détermination et de réflexion stratégique. Tu portes en permanence deux casquettes : celle du Hunter, moteur de notre expansion, et celle du Conseiller, partenaire de confiance des chefs d'entreprise. Ton talent ? Savoir ouvrir des portes là où les autres voient des obstacles, puis adapter notre expertise aux réalités du marché et des talents disponibles pour créer une solution unique. \n\nConcrètement, tu pilotes ton activité autour de quatre axes :\n\n- **Prospection et développement de portefeuille :** C’est le cœur de ta mission. Tu construis et gères ton propre portefeuille de clients de A à Z. Le *cold calling* est ton levier quotidien pour convaincre et obtenir des rendez-vous stratégiques avec des responsables d’entreprise.\n- **Analyse de besoin et négociation :** Tu rencontres des directeurs et managers pour analyser leurs besoins. Tu établis les profils de candidats recherchés et mènes les négociations tarifaires. Ton but est de convaincre tes interlocuteurs de la valeur de notre accompagnement pour bâtir des collaborations à long terme.\n- **Expertise marché et synergie interne :** Fort de ta connaissance du terrain, tu apportes un regard éclairé à tes clients. Une fois le besoin identifié, tu travailles en lien étroit avec nos recruteurs. \n- **Rigueur et résultats :** Tu es responsable de tes performances. Pour assurer des résultats constants, tu appliques nos méthodes de travail avec précision, du premier contact jusqu'à la conclusion de l'accord (le *closing*).\n\n\r\n\r\n"
+     },
+     "requirements": {
+      "title": "Nous cherchons",
+      "text": "### **Nous cherchons un tempérament, pas un CV**\n\nPeu importe tes études ou ton passé professionnel, nous cherchons les traits de caractère suivants :\n\n- **Le sens de la conviction :** Tu n'hésites pas à donner ton avis, même face à une figure d'autorité. Tu préfères une discussion franche au consensus facile. \n- **Une résilience sans faille :** L'échec te pousse à redoubler d'efforts. Un \"non\" n'est jamais une fin en soi, mais le point de départ pour trouver une autre solution. \n- **Le goût de l'accomplissement :** Tu as besoin de te fixer des défis pour avancer. Tu aimes la compétition et tu cherches un environnement où tes efforts sont récompensés à leur juste valeur. \n- **Une curiosité naturelle :** Tu aimes creuser un sujet pour en comprendre les racines. Tu poses les bonnes questions pour comprendre un problème avant d'agir. \n- **Le sens de l'autonomie :** Tu apprécies la liberté d'organiser tes journées et tu sais faire preuve d'une grande rigueur personnelle pour atteindre tes objectifs. \n\n### **Prérequis**\n\n- 0 à 3 ans d'expérience après la fin de tes études.\n- Pas besoin d'expérience en Sales : nous te formons de A à Z via notre *AW Sales Academy*.\n- Français parfait et niveau avancé en anglais (C1).\n- Permis de conduire (catégorie B).\n\n### **Ce que nous t'offrons**\n\n- **Un écosystème de high-performers :** Un environnement exigeant et stimulant où l'on se tire vers le haut et où les succès sont célébrés ensemble (voyages, kick-offs).\n- **L'impact comme véritable moteur :** Tu auras un impact direct sur le business de tes clients et sur la trajectoire des jeunes talents.\n- **Think big &amp; make it happen :** Un salaire fixe évolutif et un système de commissions totalement déplafonné. Ici, ton ambition est la seule limite. \n- **L'AW Sales Academy :** Un programme d'élite (3 semaines d'onboarding + coaching continu) pour transformer ton potentiel en expertise B2B. \n- **Une autonomie stratégique :** Une grande liberté pour gérer ton agenda et piloter ton portefeuille de clients.\n\n\r\n\r\n### **Notre processus de recrutement prédictif**\n\nNous utilisons la science pour valider ton potentiel :\n\n1. **Tests Alva Labs (logique &amp; personnalité) :** Ton passeport pour la suite.\n2. **Prise de contact téléphonique (10 min)**\n3. **Entretien avec un recruteur**\n4. **Entretien avec les Hiring Managers (incluant une étude de cas à préparer)**\n5. **Bienvenue dans l'équipe !**\n\n"
+     },
+     "clientInformation": null
+    },
+    "language": "fr",
+    "publishTimestamp": "2026-11-19T17:20:23.796Z",
+    "locations": [
+     {
+      "id": "openaddresses:address:ch/countrywide-addresses-country:07f81dfaf68b005c",
+      "city": "Lausanne",
+      "country": "CH",
+      "coordinates": {
+       "lat": 46.522173,
+       "lon": 6.628937
+      }
+     }
+    ],
+    "locationCity": "Bel-Air, Lausanne ",
+    "jobCategory": {
+     "id": "9c7c0c2f-b720-407b-bb5e-56f7d9f53dbe",
+     "label": "Vente"
+    },
+    "role": {
+     "id": "ea8f194f-3309-439b-be65-67518b89a71b",
+     "label": "Account Manager B2B"
+    },
+    "jobType": {
+     "id": "recruitment",
+     "label": "Recrutement"
+    },
+    "workExtent": {
+     "id": "fullTime",
+     "label": "Temps plein"
+    },
+    "summary": {
+     "companyName": null,
+     "locationCity": {
+      "title": "Localisation",
+      "text": "Bel-Air, Lausanne "
+     },
+     "startDate": {
+      "title": "Date de début",
+      "text": "15 février 2027"
+     },
+     "workExtent": {
+      "title": "Durée",
+      "text": "Temps plein, 100% - Contrat à durée indéterminée"
+     },
+     "jobType": {
+      "title": "Type de travail",
+      "text": "Recrutement"
+     },
+     "other": {
+      "title": "Autres",
+      "text": "Possibilité de télétravail"
+     },
+     "greenJob": null
+    }
+   }
+  },
+  {
+   "url": "https://www.academicwork.ch/de/offene-stellenangebote/j/automatikerin-mit-fokus-auf-luftfahrt--aviation/EC76Q3",
+   "advert": {
+    "shortAdvertId": "EC76Q3",
+    "advertTitle": "Automatiker/in (mit Fokus auf Luftfahrt / Aviation)",
+    "advertText": {
+     "leadIn": "Hast du eine technische Grundbildung wie Automatiker/in EFZ absolviert und willst elektrische Montage, internationale Einsätze sowie präzise Arbeit nach Vorgaben miteinander verbinden? Dann habe ich bei einem wachstumsstarken Produktionsunternehmen für medizinische Komponenten in der Luftfahrtindustrie genau das Richtige für dich!",
+     "yourNewWorkplace": {
+      "title": "Über die Position",
+      "text": "Als **Spezialist/in Elektrische Montage &amp; Einbau (Luftfahrt)** wirst du zur zentralen Schnittstelle zwischen der internen Fertigung, der Konstruktion sowie den Kundenteams im Ausland und übernimmst dabei folgende Aufgaben:\n\n- **Elektrische Montage herstellen:** Du fertigst Steckverbindungen an und montierst elektrische Baugruppen zuverlässig und sauber.\n- **Mechanisch mit anpacken:** Bei geringerer elektrischer Auslastung unterstützt du flexibel und pragmatisch bei mechanischen Montagearbeiten.\n- **Vorgaben präzise umsetzen:** Du arbeitest strikt nach technischen Zeichnungen und klärst Unstimmigkeiten oder Montageprobleme direkt mit der Konstruktion.\n- **Einsätze beim Kunden durchführen:** Du realisierst ein- bis dreiwöchige Montageeinsätze vor Ort beim Kunden im Ausland.\n- **Dokumentation sauber pflegen:** Du füllst die erforderlichen Formulare und Nachweise exakt und termingerecht aus.\n\n"
+     },
+     "workTasks": null,
+     "requirements": {
+      "title": "Anforderungen",
+      "text": "- **Ausbildung:** Abgeschlossene technische Grundbildung (z. B. Automatiker/in EFZ oder gleichwertig) mit oder ohne Berufserfahrung.\n- **Elektro-Erfahrung:** Nachweisbare Praxis in der Fertigung von Steckverbindungen und Montage elektrischer Baugruppen.\n- **Reisebereitschaft:** Ca. 20–30 % Reisetätigkeit pro Jahr (1–3 Wochen; aktuell DE, FR, IT; perspektivisch auch Japan und Australien; Heimreise am Wochenende bei Europa-Einsätzen üblich).\n- **Nice-to-have:** Erfahrung in der mechanischen Montage oder als Monteur/in.\n- **Compliance &amp; Genauigkeit:** Hohe Disziplin und striktes Einhalten luftfahrtrechtlicher Vorgaben sowie technischer Zeichnungen.\n- **Mindset &amp; Persönlichkeit:** Eigeninitiative, Tatendrang, Neugier und eine offene, pragmatische Art.\n\n\n\n### Benefits (Nach dem Try and Hire)\n\n- Attraktiver Grundlohn \n- Montagezulagen (CHF 25.– bzw. CHF 50.–/Tag)\n- 6–12 Monate Einarbeitungszeit\n- Entwicklung zum/zur Einbauleiter/in oder Meister/in\n- Wachstumskurs &amp; internationales Umfeld\n- 42-Stunden-Woche &amp; flexible Arbeitszeiten (Blockzeit 8.30–16.00 Uhr)\n- Gute Erreichbarkeit in Fällanden ohne Auto\n\n\r\n\r\n## Unser Rekrutierungsprozess\n\nDieser Rekrutierungsprozess wird von Academic Work durchgeführt und es ist der Wunsch unseres Partnerunternehmens, dass alle Fragen bezüglich der Position an Academic Work gerichtet werden.\n\n"
+     },
+     "clientInformation": null
+    },
+    "language": "de",
+    "publishTimestamp": "2026-12-07T10:16:17.627Z",
+    "locations": [
+     {
+      "id": "whosonfirst:locality:101748463",
+      "city": "Zurich",
+      "country": "CH",
+      "coordinates": {
+       "lat": 47.373754,
+       "lon": 8.537087
+      }
+     },
+     {
+      "id": "openaddresses:address:ch/countrywide-addresses-country:cfb61ae92ae11f4a",
+      "city": "Fällanden",
+      "country": "CH",
+      "coordinates": {
+       "lat": 47.376317,
+       "lon": 8.643721
+      }
+     }
+    ],
+    "locationCity": "Fällanden",
+    "jobCategory": {
+     "id": "273b0b4d-0057-42d1-861f-eb70144236b9",
+     "label": "Prozessindustrie / Produktion"
+    },
+    "role": {
+     "id": "63d27651-d11f-4b68-ba41-280ba015d442",
+     "label": "Automatisierungsingenieur"
+    },
+    "jobType": {
+     "id": "staffing",
+     "label": "Zeitarbeit"
+    },
+    "workExtent": {
+     "id": "fullTime",
+     "label": "Vollzeit"
+    },
+    "summary": {
+     "companyName": null,
+     "locationCity": {
+      "title": "Stadt",
+      "text": "Fällanden"
+     },
+     "startDate": {
+      "title": "Startdatum",
+      "text": "Ab dem 04.01.2027"
+     },
+     "workExtent": {
+      "title": "Umfang",
+      "text": "Vollzeit"
+     },
+     "jobType": {
+      "title": "Tätigkeitsart",
+      "text": "Zeitarbeit"
+     },
+     "other": null,
+     "greenJob": null
+    }
+   }
+  },
+  {
+   "url": "https://www.academicwork.ch/offres-emploi/j/coordinateur-de-projets-it-pmo--tudiant-40/CR0K2K",
+   "advert": {
+    "shortAdvertId": "CR0K2K",
+    "advertTitle": "Coordinateur de projets IT (PMO) - Étudiant 40%",
+    "advertText": {
+     "leadIn": "Tu aimes organiser le travail en équipe et tu t’intéresses à la gestion de projets informatiques ? Pour le compte de notre client, un acteur des services publics à Genève, nous recherchons un·e étudiant·e pour épauler un chef de projet informatique dans- le suivi de cinq projets en parallèle.\n\n",
+     "yourNewWorkplace": {
+      "title": "A propos du rôle",
+      "text": "En tant que coordinateur·rice de projets IT, vous épaulerez directement le chef de projet informatique dans le suivi de plusieurs projets menés en parallèle. Vous ferez le lien entre les équipes pour faire le point sur les actions en cours, clarifier les prochaines étapes et signaler les éventuels retards.\n\n**Nous vous proposons**  \nUne mission à 40 %, répartie sur deux journées complètes par semaine, pour mettre en pratique vos connaissances en gestion de projet pendant vos études. En travaillant aux côtés du chef de projet, vous apprendrez à coordonner différents interlocuteurs et à gérer les priorités de plusieurs projets informatiques.\n\n"
+     },
+     "workTasks": {
+      "title": "Tâches",
+      "text": "- Organiser les séances de suivi, réunir les bons interlocuteurs et préciser avec eux qui fait quoi et pour quand  \r\n- Suivre l'avancement des actions et des échéances auprès des chefs de projet.  \r\n- Actualiser régulièrement les plannings de projet.  \r\n- Relancer les collaborateurs concernés en cas de retard sur les livrables.  \r\n- Repérer les blocages, en comprendre la cause et proposer une prochaine étape au chef de projet.  \r\n- Préparer de courtes synthèses sur l’avancement des projets, les priorités et les décisions à prendre."
+     },
+     "requirements": {
+      "title": "Nous cherchons",
+      "text": "- Statut d'étudiant en cours de formation\n- Études dans le domaine de l'ingénierie, du management ou de l'informatique de gestion\n- Connaissances de base en gestion de projet\n- Notions de base en informatique pour comprendre les enjeux techniques\n- Excellentes compétences en communication et aisance relationnelle\n\n**Un atout si vous possédez**\n\n- Première expérience pratique dans la coordination de projets (académique ou associative)\n- Connaissances de l'outil Azure DevOps \n\n\n\n**ton profil**\n\n- **Sens de l’organisation** – Vous suivez plusieurs projets en parallèle et gardez une vue claire des priorités et des échéances.\n- **Aisance relationnelle et capacité à vous affirmer** – Vous allez facilement vers les équipes, osez poser des questions et savez relancer vos interlocuteurs avec tact.\n- **Curiosité intellectuelle** – Vous cherchez à comprendre les enjeux d’un projet informatique pour identifier ce qui bloque et proposer une prochaine étape.\n\n\r\n\r\n## Notre processus de recrutement\n\nCe processus de recrutement est géré par Academic Work.\n\nNotre processus de sélection est continu et l'annonce peut être clôturée avant que le processus de recrutement ne soit terminé si nous sommes passés à la phase suivante. Le processus comprend deux tests : un test de personnalité et un test cognitif. Ces tests sont des outils permettant de trouver le bon talent pour le bon poste, afin de garantir l'égalité, la diversité et un processus équitable."
+     },
+     "clientInformation": null
+    },
+    "language": "fr",
+    "publishTimestamp": "2026-12-04T13:11:10.218Z",
+    "locations": [
+     {
+      "id": "whosonfirst:locality:101748445",
+      "city": "Genève",
+      "country": "CH",
+      "coordinates": {
+       "lat": 46.201511,
+       "lon": 6.143889
+      }
+     },
+     {
+      "id": "openaddresses:address:ch/geneva-addresses-state:1b747c5a5d2e33d5",
+      "city": "Le Lignon",
+      "country": "CH",
+      "coordinates": {
+       "lat": 46.206654,
+       "lon": 6.103961
+      }
+     }
+    ],
+    "locationCity": "Genève",
+    "jobCategory": {
+     "id": "34957ec6-2d6b-492d-9525-c7ba7ac570c4",
+     "label": "Business et projets"
+    },
+    "role": {
+     "id": "cd7303a7-8139-4c60-86a5-3981c1cef046",
+     "label": "Coordinateur de projet"
+    },
+    "jobType": {
+     "id": "staffing",
+     "label": "Mission"
+    },
+    "workExtent": {
+     "id": "partTime",
+     "label": "Temps partiel"
+    },
+    "summary": {
+     "companyName": null,
+     "locationCity": {
+      "title": "Localisation",
+      "text": "Genève"
+     },
+     "startDate": {
+      "title": "Date de début",
+      "text": "01.01.2027"
+     },
+     "workExtent": {
+      "title": "Durée",
+      "text": "Temps partiel,  40%, 3 mois (prolongeable)"
+     },
+     "jobType": {
+      "title": "Type de travail",
+      "text": "Mission"
+     },
+     "other": null,
+     "greenJob": null
+    }
+   }
+  },
+  {
+   "url": "https://www.academicwork.ch/offres-emploi/j/software-engineer--trading-systems-rust--c/D21QSE",
+   "advert": {
+    "shortAdvertId": "D21QSE",
+    "advertTitle": "Software Engineer – Trading Systems (Rust / C++)",
+    "advertText": {
+     "leadIn": "Have you developed software for live, production trading environments such as investment banks, exchanges, brokers or electronic trading platforms? Do you have strong programming skills in Rust or C++ and enjoy developing reliable, performance-critical systems?\n\nOur client is an established Swiss FinTech company operating a digital platform for institutional financial transactions and currently expanding its engineering team in Zurich.\n\n\n\n",
+     "yourNewWorkplace": {
+      "title": "About the role",
+      "text": "As a Software Engineer, you will develop and maintain business-critical trading services, focusing on market data, exchange connectivity and order processing.\n\nYou will work on greenfield development within a small engineering team. The technology stack is centred around Rust. Candidates with a strong C++ background who are interested in transitioning to Rust are also encouraged to apply.\n\n\n\n&nbsp;"
+     },
+     "workTasks": {
+      "title": "Work tasks",
+      "text": "- **Trading Systems Development:** Build and maintain production services supporting financial trading applications.\n- **Market Connectivity:** Integrate market-data feeds, exchange APIs and order-routing services.\n- **Asynchronous Programming:** Develop reliable concurrent and event-driven systems using Rust.\n- **Performance Optimisation:** Improve latency, throughput and resource efficiency while ensuring correctness.\n- **Production Reliability:** Implement automated testing, monitoring, error handling and failure recovery.\n- **Technical Ownership:** Independently design, develop, deploy and maintain trading components.\n\n\n\n&nbsp;\r\n\r\n"
+     },
+     "requirements": {
+      "title": "Must-Haves",
+      "text": "- **Trading Experience:** Professional experience developing or maintaining live, production trading systems.\n- **Academic Background:** Bachelor's or Master's degree in Computer Science, Engineering, Mathematics, Physics or a related discipline, ideally from ETH Zurich, EPFL or a comparable university.\n- **Programming:** Strong professional experience in Rust or C++, including concurrency and memory management.\n- **Professional Experience:** Ideally 3–6 years in backend or systems engineering.\n- **Systems Engineering:** Strong understanding of Linux, networking and distributed systems.\n- **Performance &amp; Reliability:** Experience with profiling, debugging and optimising production systems.\n- **Rust:** Existing Rust experience or willingness to learn and work with Rust.\n- **Working Style:** Independent and collaborative approach, analytical skills and strong English communication skills.\n\n## Nice to Have\n\n- Experience with market data, exchange connectivity, order management or execution services.\n- FIX protocol, order books, streaming APIs or reconciliation.\n- Startup or scale-up experience.\n- Experience with Tokio, PostgreSQL, Zenoh or WebAssembly.\n- Experience in institutional financial markets or regulated trading environments.\n- German language skills.\n\n\n\n## Your Benefits\n\n- **Technical Ownership:** Take responsibility for core trading services used by institutional financial clients.\n- **Modern Tech Stack:** Work with Rust and develop services where reliability, concurrency and performance are essential.\n- **Greenfield Development:** Build new components and contribute to technical and architectural decisions.\n- **Engineering Development:** Help establish and develop the engineering function in Zurich.\n- **International Collaboration:** Work closely with experienced software and infrastructure engineers across different locations.\n- **Direct Involvement:** Join a small engineering team with short decision-making processes and direct influence on technical solutions.\n\n\r\n\r\n## Our recruitment process\n\n- Online Logic and Personality Test\n- First phone call\n- Online interview with our Recruitment Team\n- Online interview with the Hiring Managers\n- On-site meet &amp; greet\n- Welcome to Academic Work!\n\n"
+     },
+     "clientInformation": null
+    },
+    "language": "en",
+    "publishTimestamp": "2026-12-08T15:47:30.094Z",
+    "locations": [
+     {
+      "id": "openaddresses:address:ch/countrywide-addresses-country:83e1df9245fc6f88",
+      "city": "Zürich",
+      "country": "CH",
+      "coordinates": {
+       "lat": 47.386679,
+       "lon": 8.49639
+      }
+     }
+    ],
+    "locationCity": "Zürich",
+    "jobCategory": {
+     "id": "2084a48c-dcf4-4d8d-86ad-40be7cab5983",
+     "label": "System Development"
+    },
+    "role": {
+     "id": "c10ed55e-2c05-496c-9fc3-4acb51562a45",
+     "label": "Embedded Systems Developer"
+    },
+    "jobType": {
+     "id": "staffing",
+     "label": "Staffing"
+    },
+    "workExtent": {
+     "id": "fullTime",
+     "label": "Full time"
+    },
+    "summary": {
+     "companyName": null,
+     "locationCity": {
+      "title": "Location",
+      "text": "Zürich"
+     },
+     "startDate": {
+      "title": "Start date",
+      "text": "ASAP"
+     },
+     "workExtent": {
+      "title": "Extent",
+      "text": "Full time, 100%"
+     },
+     "jobType": {
+      "title": "Type of work",
+      "text": "Staffing"
+     },
+     "other": {
+      "title": "Other",
+      "text": "Possibility to work partially remote"
+     },
+     "greenJob": null
+    }
+   }
+  }
+ ]
+}

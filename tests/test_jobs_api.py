@@ -4,6 +4,7 @@ migration de la colonne description_markdown et son remplissage depuis les archi
 import gzip
 import hashlib
 import json
+from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -258,9 +259,17 @@ GOLDEN = {
 }
 
 
-def _fixtures_db(path: Path) -> Path:
+# Le corpus des relevés (GOLDEN, JOBS_GOLDEN) est figé : la fixture d'un nouveau connecteur
+# changerait les classements et les totaux attendus sans que le code testé ait bougé.
+GOLDEN_FIXTURES = ("cern", "cornerstone", "greenhouse", "jsonld", "oracle", "phenom",
+                   "prospective", "smartrecruiters", "successfactors", "taleo", "uncareers",
+                   "workable", "workday")
+
+
+def _fixtures_db(path: Path, names: Iterable[str] = GOLDEN_FIXTURES) -> Path:
     con = storage.connect(path)
-    for fixture in sorted(FIXTURES.glob("*.json")):
+    for name in names:
+        fixture = FIXTURES / f"{name}.json"
         pipeline.ingest(con, json.loads(fixture.read_text(encoding="utf-8")))
     con.close()
     return path
@@ -277,7 +286,8 @@ def test_recommend_meme_classement_qu_avant(tmp_path, monkeypatch):
 
 def test_toutes_les_offres_des_fixtures_ont_une_page(tmp_path, monkeypatch):
     monkeypatch.delenv("JOB_REC_TOKEN", raising=False)
-    with TestClient(api.create_app(_fixtures_db(tmp_path / "jobs.duckdb"))) as c:
+    every = sorted(f.stem for f in FIXTURES.glob("*.json"))
+    with TestClient(api.create_app(_fixtures_db(tmp_path / "jobs.duckdb", every))) as c:
         body = c.get("/jobs", params={"per_page": 50}).json()
         assert body["total"] > 40
         for summary in body["jobs"]:

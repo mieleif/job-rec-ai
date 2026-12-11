@@ -7,11 +7,21 @@ connecteur par ATS » ; mais quand le site balise ses annonces en schema.org Job
     GET <board>            la page qui liste les offres (liens vers <board>/<offre>)
     GET <board>/<offre>    l'annonce, avec son <script type="application/ld+json">
 On archive le JSON-LD lui-même : c'est exactement ce que lit parse().
+
+Le fragment du board (jamais envoyé au serveur) décrit les sites qui s'écartent de ce schéma,
+plusieurs réglages séparés par « & » :
+    #jobs=/fr/job/|/de/job/   chemins des annonces, quand elles ne sont pas sous la liste
+                              (softgarden : /job/<id>/… ; Radancy : /en/job/…)
+    #drop=lang                paramètres d'URL à retirer en plus de ceux de suivi : la même
+                              annonce sous une autre langue d'interface (Michael Page)
+    #sitemaps=jobdetails      le board est un index de sitemaps : lire ceux dont l'URL
+                              contient ce texte, qui ne listent que des annonces (Randstad)
 """
 
 import html
 import logging
 import re
+from collections.abc import Collection
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
@@ -29,46 +39,47 @@ from job_rec_ai.markdown import html_to_markdown, join_markdown
 from job_rec_ai.models import Job
 from job_rec_ai.text import clean_html, normalize
 
-MAX_PAGES = 20  # pages de liste suivies via rel="next"
+MAX_PAGES = 60  # pages de liste suivies via rel="next" (Michael Page : 26 pages de 20)
 log = logging.getLogger(__name__)
 # Paramètres de suivi, pas d'identité : l'URL d'une offre est sa clé en base. softgarden ajoute
 # « jobDbPVId » (un identifiant de publication) : s'il change, la même offre aurait une autre URL
 _TRACKING = re.compile(r"^(utm_\w+|jobdbpvid|gclid|fbclid|trk|src)$", re.I)
 # Radancy et d'autres annoncent leur nombre de pages : de quoi voir une pagination non suivie
 _TOTAL_PAGES = re.compile(r'data-total-pages="(\d+)"')
+_LOC = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>")
 
 
-def canonical_url(url: str) -> str:
-    """L'URL sans fragment ni paramètres de suivi (les autres, comme la langue, restent)."""
+def canonical_url(url: str, drop: Collection[str] = ()) -> str:
+    """L'URL sans fragment, ni paramètres de suivi, ni ceux de `drop` (les autres, comme la
+    langue, restent : chez softgarden, elle fait partie de l'adresse)."""
     parts = urlsplit(url)
     query = [(k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True)
-             if not _TRACKING.match(k)]
+             if not _TRACKING.match(k) and k not in drop]
     return urlunsplit(parts._replace(query=urlencode(query), fragment=""))
 # Champs texte de JobPosting : certains sites y répartissent l'annonce, dans cet ordre de lecture
 _TEXT_FIELDS = ("description", "responsibilities", "qualifications", "experienceRequirements",
                 "educationRequirements", "skills", "jobBenefits")
 
 
-def split_board(board: str) -> tuple[str, str | None]:
-    """« <liste>#jobs=<chemin> » → (liste, chemin des annonces). Le fragment n'est jamais
-    envoyé au serveur : il dit seulement où vivent les annonces quand ce n'est pas sous la
-    liste (softgarden : liste /fr/vacancies, annonces /job/<id>/… ; Radancy : /en/job/…)."""
+def split_board(board: str) -> tuple[str, dict[str, list[str]]]:
+    """« <liste>#jobs=/a/|/b/&drop=lang » → (liste, {"jobs": ["/a/", "/b/"], "drop": ["lang"]})."""
     url, _, fragment = board.partition("#")
-    return url, fragment.removeprefix("jobs=") if fragment.startswith("jobs=") else None
+    return url, {key: value.split("|") for key, value in parse_qsl(fragment)}
 
 
 def job_links(html: str, page_url: str, board: str) -> tuple[list[str], str | None]:
     """Les liens vers les annonces, et la page suivante éventuelle. Par défaut une annonce est
     un niveau sous la liste ; avec « #jobs=<chemin> », tout lien sous ce chemin du même site."""
     soup = BeautifulSoup(html, "html.parser")
-    list_url, jobs_path = split_board(board)
+    list_url, options = split_board(board)
+    jobs_paths = tuple(options.get("jobs", ()))
     prefix = list_url.rstrip("/") + "/"
     site = urljoin(list_url, "/")
     links = []
     for a in soup.find_all("a", href=True):
-        url = canonical_url(urljoin(page_url, a["href"]))
-        if jobs_path:
-            ok = url.startswith(site) and urlsplit(url).path.startswith(jobs_path)
+        url = canonical_url(urljoin(page_url, a["href"]), options.get("drop", ()))
+        if jobs_paths:
+            ok = url.startswith(site) and urlsplit(url).path.startswith(jobs_paths)
         else:
             rest = url.removeprefix(prefix)
             ok = rest != url and rest.strip("/") and "/" not in rest.strip("/")
@@ -78,9 +89,25 @@ def job_links(html: str, page_url: str, board: str) -> tuple[list[str], str | No
     return links, urljoin(page_url, following["href"]) if following else None
 
 
+def sitemap_links(client: PoliteClient, index_url: str, names: Collection[str]) -> list[str]:
+    """Les annonces d'un index de sitemaps : toutes les URL des sitemaps dont l'adresse
+    contient un des `names`. Aucun sitemap ou aucune annonce : erreur, car une collecte vide
+    expirerait toutes les offres."""
+    chosen = [url for url in _LOC.findall(client.get_html(index_url))
+              if any(name in url for name in names)]
+    links = dict.fromkeys(canonical_url(html.unescape(url)) for sitemap in chosen
+                          for url in _LOC.findall(client.get_html(html.unescape(sitemap))))
+    if not links:
+        raise ValueError(f"aucune annonce dans {index_url} (sitemaps {', '.join(names)})")
+    return list(links)
+
+
 def listed_links(client: PoliteClient, board: str) -> list[str]:
     """Toutes les annonces listées sous le board, en suivant les pages rel="next"."""
-    links, page_url = [], split_board(board)[0]
+    page_url, options = split_board(board)
+    if "sitemaps" in options:
+        return sitemap_links(client, page_url, options["sitemaps"])
+    links = []
     announced = visited = 0
     for _ in range(MAX_PAGES):
         html = client.get_html(page_url)
@@ -91,6 +118,8 @@ def listed_links(client: PoliteClient, board: str) -> list[str]:
         if not following or following == page_url:
             break
         page_url = following
+    else:  # sorti sans « break » : il restait une page suivante
+        log.warning("%s : arrêt après %d pages, il en reste", board, MAX_PAGES)
     if announced > visited:  # pagination en JavaScript : des annonces ne sont pas vues
         log.warning("%s : %d pages annoncées, %d lues", board, announced, visited)
     return links

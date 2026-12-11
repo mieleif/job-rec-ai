@@ -8,6 +8,7 @@ import httpx
 import pytest
 
 from job_rec_ai.connectors import REGISTRY
+from job_rec_ai.connectors.jsonld import listed_links
 from job_rec_ai.connectors.schema_org import json_ld_job_posting
 from job_rec_ai.geo import is_target
 from job_rec_ai.http import PoliteClient
@@ -170,7 +171,6 @@ def test_pagination_non_suivie_signalee(sleeps, caplog):
         return httpx.Response(404) if request.url.path == "/robots.txt" else (
             httpx.Response(200, text=page))
 
-    from job_rec_ai.connectors.jsonld import listed_links
     with PoliteClient(transport=httpx.MockTransport(handler), sleep=sleeps.append) as client:
         assert listed_links(client, f"{SITE}/emplois") == [f"{SITE}/emplois/1"]
     assert "3 pages annoncées, 1 lues" in caplog.text
@@ -186,3 +186,61 @@ def test_filtre_jsonld_conserve_le_pays(city, country, expected, site_client, mo
     monkeypatch.setitem(PAGES, "/emplois/offres/1", page)
     payload = REGISTRY["jsonld"].fetch(BOARD, "État", site_client, keep=is_target)
     assert any(p["url"].endswith("/1") for p in payload["postings"]) is expected
+
+
+def _site(sleeps, pages):
+    """Faux site : {chemin avec paramètres: page}, 404 pour le reste."""
+    def handler(request: httpx.Request) -> httpx.Response:
+        key = request.url.raw_path.decode()
+        return httpx.Response(200, text=pages[key]) if key in pages else httpx.Response(404)
+
+    return PoliteClient(transport=httpx.MockTransport(handler), sleep=sleeps.append)
+
+
+def test_plusieurs_chemins_et_langue_retiree(sleeps):
+    """Michael Page : un chemin par langue d'annonce, et « ?lang= » selon la langue de la liste."""
+    pages = {"/fr/jobs": '<a href="/fr/job-detail/a/ref/1">A</a>'
+                         '<a href="/de/job-detail/b/ref/2?lang=fr">B</a>'
+                         '<a href="/fr/job-apply/a/ref/1">Postuler</a>'
+                         '<a rel="next" href="/fr/jobs?page=1">Suivant</a>',
+             "/fr/jobs?page=1": '<a href="/de/job-detail/b/ref/2">B</a>'}
+    with _site(sleeps, pages) as client:
+        links = listed_links(
+            client, f"{SITE}/fr/jobs#jobs=/fr/job-detail/|/de/job-detail/&drop=lang")
+    assert links == [f"{SITE}/fr/job-detail/a/ref/1", f"{SITE}/de/job-detail/b/ref/2"]
+
+
+def test_index_de_sitemaps(sleeps):
+    """Randstad : seuls les sitemaps d'annonces sont lus, pas ceux des pages de liste."""
+    def sitemap(*paths):
+        return "<urlset>" + "".join(f"<url><loc>{SITE}{p}</loc></url>" for p in paths)
+
+    board = f"{SITE}/sitemap.xml#sitemaps=jobdetails"
+    pages = {"/sitemap.xml": sitemap("/s/de/joblistings.xml", "/s/de/jobdetails.xml",
+                                     "/s/en/jobdetails.xml"),
+             "/s/de/jobdetails.xml": sitemap("/jobs/a_bern_1/"),
+             "/s/en/jobdetails.xml": sitemap("/en/jobs/b_genf_2/", "/en/jobs/retiree_3/"),
+             "/jobs/a_bern_1/": ad("Analyste", "Bern"), "/en/jobs/b_genf_2/": ad("Juriste", "Genf")}
+    with _site(sleeps, pages) as client:
+        payload = REGISTRY["jsonld"].fetch(board, "Agence", client, keep=is_target)
+    assert [p["url"] for p in payload["postings"]] == [
+        f"{SITE}/jobs/a_bern_1/", f"{SITE}/en/jobs/b_genf_2/"]
+
+
+@pytest.mark.parametrize("pages", [
+    {"/sitemap.xml": "<loc>https://www.etat.example/s/pages.xml</loc>"},  # sitemap renommé
+    {"/sitemap.xml": "<loc>https://www.etat.example/s/jobdetails.xml</loc>",
+     "/s/jobdetails.xml": "<urlset></urlset>"},
+])
+def test_index_de_sitemaps_vide_erreur_explicite(sleeps, pages):
+    with _site(sleeps, pages) as client, pytest.raises(ValueError, match="aucune annonce"):
+        listed_links(client, f"{SITE}/sitemap.xml#sitemaps=jobdetails")
+
+
+def test_liste_trop_longue_signalee(sleeps, caplog, monkeypatch):
+    monkeypatch.setattr("job_rec_ai.connectors.jsonld.MAX_PAGES", 2)
+    pages = {f"/emplois{q}": f'<a href="/emplois/{n}">x</a><a rel="next" href="?page={n}">S</a>'
+             for n, q in enumerate(("", "?page=1", "?page=2"), start=1)}
+    with _site(sleeps, pages) as client:
+        assert len(listed_links(client, f"{SITE}/emplois")) == 2
+    assert "arrêt après 2 pages" in caplog.text
