@@ -16,9 +16,33 @@ _Dernière mise à jour : 2026-12-11_
 | M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; **hybride BM25 + Qwen3 en production sur le VPS depuis le 01.12** (PR #26) ; pool de 92 entièrement noté : hybride `bm25+qwen3-8b · cv` 0,667 contre `bm25 · cv` 0,578 de nDCG@10, rerankers sans gain | robustesse (un seul CV), latence de l'API Infomaniak ; voir « Prochaines étapes » |
 | M8 · Production | API déployée sur le VPS, checkpoint API 3/3 lors de sa préparation | suivi et livrables restants dans ROADMAP.md |
 
-Tests du projet : 566 réussis (2026-12-11) ; Ruff valide.
+Tests du projet : 572 réussis (2026-12-11) ; Ruff valide.
 
 ## Décisions
+
+- **2026-12-11 · Randstad et Michael Page, par le connecteur JSON-LD.** La note du 05.11 (« sites
+  maison sans JSON-LD ») était fausse pour ces deux-là : leurs annonces sont balisées, c'est
+  leur liste qui sort du schéma du connecteur. Plutôt que deux connecteurs de plus, le
+  fragment du `board` accepte trois réglages (`jobs` à plusieurs chemins, `drop`, `sitemaps`).
+  - **Michael Page** : 502 offres (GE 198, ZH 96, VD 72 ; fr 185, en 184, de 133) sur 511
+    listées. Les 9 autres ont le même titre et le même lieu qu'une offre gardée : c'est
+    l'empreinte du dédoublonnage. Compromis : pour une agence, deux clients peuvent chercher
+    le même poste dans la même ville, l'un des deux est alors perdu.
+  - **Randstad** : 127 offres (GE 49, ZH 24, BE 15, VD 11), lues dans les sitemaps
+    `sitemap-jobdetails*` ; les autres sitemaps listent des pages de recherche.
+  - `?lang=` est retiré des URL de Michael Page : il dépend de la langue de la liste, or l'URL
+    est la clé de l'offre. Il reste ailleurs (softgarden s'en sert).
+  - `MAX_PAGES` passe de 20 à 60 (Michael Page a 26 pages) ; une liste coupée est signalée
+    dans les logs. Un index de sitemaps sans annonce est une erreur, pas une collecte vide.
+  - **Canton de repli : plus pour les agences.** 23 offres « Schweiz » de Michael Page
+    auraient été classées à Zurich, le siège de l'agence. Elles restent sans canton.
+  - Coût : environ 10 min (Michael Page) et 2 min 30 (Randstad) de plus par collecte, à une
+    requête par seconde.
+  - Écartées : Manpower (2 825 annonces balisées, mais textes courts et certaines de 2024 : il
+    faudrait un filtre de date), Albedis (88, rien de structuré), Hays (surtout
+    l'Allemagne), Robert Walters (texte absent de la page), Adecco (pas d'annonce suisse
+    dans l'index public).
+  - Pas vérifié : la collecte depuis l'IP du VPS.
 
 - **2026-12-11 · Connecteur Academic Work, deuxième agence collectée.** Demande de Leif, parti
   d'une annonce absente de DoxAI (« AI Solutions Analyst », banque privée à Carouge). La note
@@ -369,8 +393,9 @@ Tests du projet : 566 réussis (2026-12-11) ; Ruff valide.
   publie des postes absents ailleurs (le marché caché), mais souvent sans le nom du client et
   parfois en double avec l'employeur ; le marqueur permettra de dédoublonner et de pondérer
   (M6). Collectée : Specitec (Teamtailor, JSON-LD, 15 offres). Listées sans connecteur :
-  Michael Page, Randstad, Adecco, Manpower, Interiman, Hays, Academic Work (collectée
-  depuis le 11.12, voir plus haut), Robert Walters (403) : sites maison sans JSON-LD. Les jobboards
+  Adecco, Manpower, Interiman, Hays, Robert Walters (403), et Academic Work, Michael Page et
+  Randstad, collectées depuis le 11.12 (voir plus haut ; « sans JSON-LD » était faux pour
+  Michael Page, Randstad, Manpower et Hays). Les jobboards
   (SwissDevJobs, jobs.ch, jobup) restent hors source : ils republient les annonces des
   employeurs ; ils servent de repère (benchmark), comme Adzuna.
 - **2026-11-04 · Périmètre élargi à toute la Suisse romande** (GE, VD, FR, NE, VS, JU et le
@@ -586,6 +611,9 @@ Tests du projet : 566 réussis (2026-12-11) ; Ruff valide.
 8. Finir M0 : règles perso dans `CLAUDE.md`, Milestones GitHub.
 
 ## Journal des sessions
+
+- **2026-12-11 (Randstad, Michael Page)** : connecteur `jsonld` étendu, 629 offres collectées
+  en local ; rien de déployé. Canton de repli retiré aux agences. Ruff valide, 572 tests.
 
 - **2026-12-11 (Academic Work)** : 14e connecteur, 42 offres collectées en local ; rien de
   déployé. Corpus des relevés de `test_jobs_api.py` figé aux 13 fixtures d'origine, pour

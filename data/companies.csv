@@ -119,10 +119,10 @@ Generali Suisse,Assurance,VD,https://www.generali.ch/fr/carriere,umantis,,,,
 Helvetia Baloise,Assurance,BS,https://jobs.helvetia.com/ch/?r=1&lang=fr,prospective,https://ohws.prospective.ch/public/v1/medium/1005736,,,helvetia.com
 Retraites Populaires,Assurance,VD,https://carriere.retraitespopulaires.ch,,,,,
 Specitec,Recrutement & intérim,GE,https://careers.specitec.com/jobs,jsonld,https://careers.specitec.com/jobs,agence,,specitec.com
-Michael Page,Recrutement & intérim,ZH,https://www.michaelpage.ch,,,agence,,
+Michael Page,Recrutement & intérim,ZH,https://www.michaelpage.ch,jsonld,https://www.michaelpage.ch/fr/jobs#jobs=/fr/job-detail/|/de/job-detail/|/job-detail/&drop=lang,agence,,michaelpage.ch
 Academic Work,Recrutement & intérim,ZH,https://www.academicwork.ch/offres-emploi,academicwork,https://www.academicwork.ch/sitemap.xml,agence,,academicwork.ch
 Adecco,Recrutement & intérim,ZH,https://www.adecco.ch,,,agence,,
-Randstad,Recrutement & intérim,ZH,https://www.randstad.ch/fr/emploi/,,,agence,,
+Randstad,Recrutement & intérim,ZH,https://www.randstad.ch/fr/emploi/,jsonld,https://www.randstad.ch/sitemap.xml#sitemaps=sitemap-jobdetails,agence,,randstad.ch
 Manpower,Recrutement & intérim,GE,https://www.manpower.ch/fr,,,agence,,
 Interiman (Albedis),Recrutement & intérim,VD,https://www.albedis.com,,,agence,,
 Hays,Recrutement & intérim,BS,https://www.hays.ch/fr,,,agence,,
