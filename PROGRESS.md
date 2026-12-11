@@ -3,22 +3,41 @@
 Le carnet de bord du projet : où on en est, ce qu'on a décidé et pourquoi, la suite.
 Les tâches cochables restent dans [ROADMAP.md](ROADMAP.md) ; ce fichier ne les recopie pas.
 
-_Dernière mise à jour : 2026-12-02_
+_Dernière mise à jour : 2026-12-11_
 
 ## Où on en est
 
 | Étape | Checkpoint | Ce qui reste |
 |---|---|---|
 | M0 · Setup | 9/9 (avec une note locale, voir « Contraintes ») | règles perso dans `CLAUDE.md`, Milestones GitHub, questions de contrôle |
-| M1 · Collecte | **8/8** (fixtures réelles pour les 13 connecteurs) | **4 825 offres actives** en production, 26 cantons, 68 employeurs (collecte du 02.12) ; 15 sources Workday en 429 ; note HTTP et questions de contrôle restantes |
+| M1 · Collecte | **8/8** (fixtures réelles pour les 14 connecteurs) | **4 825 offres actives** en production, 26 cantons, 68 employeurs (collecte du 02.12) ; 15 sources Workday en 429 ; note HTTP et questions de contrôle restantes |
 | M2 · Pipeline | 7/7 (livrable : [notebook « 5 graphiques »](notebooks/marche-emploi.ipynb)) | timer actif sur le VPS (03:17 UTC) ; note ETL/ELT, questions de contrôle |
 | M3 · Baseline | code 6/6 ; BM25 en production (`recommend`), nDCG@10 0,779 sur 38 offres notées | 3-4 CV anonymisés de plus, note « mesurer avant d'optimiser », questions de contrôle |
 | M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; **hybride BM25 + Qwen3 en production sur le VPS depuis le 01.12** (PR #26) ; pool de 92 entièrement noté : hybride `bm25+qwen3-8b · cv` 0,667 contre `bm25 · cv` 0,578 de nDCG@10, rerankers sans gain | robustesse (un seul CV), latence de l'API Infomaniak ; voir « Prochaines étapes » |
 | M8 · Production | API déployée sur le VPS, checkpoint API 3/3 lors de sa préparation | suivi et livrables restants dans ROADMAP.md |
 
-Tests du projet : 558 réussis (2026-12-02) ; Ruff valide.
+Tests du projet : 566 réussis (2026-12-11) ; Ruff valide.
 
 ## Décisions
+
+- **2026-12-11 · Connecteur Academic Work, deuxième agence collectée.** Demande de Leif, parti
+  d'une annonce absente de DoxAI (« AI Solutions Analyst », banque privée à Carouge). La note
+  « robots.txt interdit `/api/` » était juste mais pas bloquante : le même robots.txt annonce
+  un sitemap, et les pages d'annonces sont autorisées. 42 offres (GE 26, ZH 11, VD 4, VS 1 ;
+  fr, de, en), le même nombre que le site ; toutes avec canton, date et description.
+  - Pas de JSON-LD : l'annonce est lue dans les données que Next.js transmet à React
+    (`self.__next_f.push`). Choisi plutôt que les classes CSS, car l'objet donne la date, la
+    ville, la langue et les sections. Compromis : un format interne peut changer ; plus aucune
+    annonce lisible = erreur explicite, pas une collecte vide qui expirerait tout.
+  - Les sections sont en Markdown : `markdown-it-py` les convertit en HTML, puis les
+    nettoyeurs habituels s'appliquent. Dépendance désormais déclarée, elle était déjà
+    installée par `fastapi[standard]`.
+  - Le contact du recruteur (nom, e-mail) est dans la page : il n'est pas archivé.
+  - Le client est souvent anonyme : `company` vaut « Academic Work », marqué « agence ».
+  - Observé une fois : la plus récente annonce absente d'une collecte, présente dans les
+    autres (252 pages relues ensuite, toutes lisibles). Cache périmé du site, sans doute ;
+    une telle offre expire puis revient à la collecte suivante.
+  - Pas vérifié : la collecte depuis l'IP du VPS (voir Workday et Cloudflare).
 
 - **2026-12-02 · Workday bloqué par Cloudflare depuis le VPS ; expiration à 14 jours.** Les
   « 429 » de Workday ne sont pas une limite de débit : réponse `cf-mitigated: challenge`
@@ -350,8 +369,8 @@ Tests du projet : 558 réussis (2026-12-02) ; Ruff valide.
   publie des postes absents ailleurs (le marché caché), mais souvent sans le nom du client et
   parfois en double avec l'employeur ; le marqueur permettra de dédoublonner et de pondérer
   (M6). Collectée : Specitec (Teamtailor, JSON-LD, 15 offres). Listées sans connecteur :
-  Michael Page, Randstad, Adecco, Manpower, Interiman, Hays, Academic Work (robots.txt
-  interdit `/api/`), Robert Walters (403) : sites maison sans JSON-LD. Les jobboards
+  Michael Page, Randstad, Adecco, Manpower, Interiman, Hays, Academic Work (collectée
+  depuis le 11.12, voir plus haut), Robert Walters (403) : sites maison sans JSON-LD. Les jobboards
   (SwissDevJobs, jobs.ch, jobup) restent hors source : ils republient les annonces des
   employeurs ; ils servent de repère (benchmark), comme Adzuna.
 - **2026-11-04 · Périmètre élargi à toute la Suisse romande** (GE, VD, FR, NE, VS, JU et le
@@ -567,6 +586,10 @@ Tests du projet : 558 réussis (2026-12-02) ; Ruff valide.
 8. Finir M0 : règles perso dans `CLAUDE.md`, Milestones GitHub.
 
 ## Journal des sessions
+
+- **2026-12-11 (Academic Work)** : 14e connecteur, 42 offres collectées en local ; rien de
+  déployé. Corpus des relevés de `test_jobs_api.py` figé aux 13 fixtures d'origine, pour
+  qu'une nouvelle fixture ne change plus les classements attendus. Ruff valide, 566 tests.
 
 - **2026-12-02 (Workday)** : diagnostic des 429 (défi Cloudflare sur l'IP du VPS, pas un
   débit), `BlockedByBotProtection`, expiration des offres non revues depuis 14 jours

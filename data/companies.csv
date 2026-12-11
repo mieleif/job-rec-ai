@@ -120,7 +120,7 @@ Helvetia Baloise,Assurance,BS,https://jobs.helvetia.com/ch/?r=1&lang=fr,prospect
 Retraites Populaires,Assurance,VD,https://carriere.retraitespopulaires.ch,,,,,
 Specitec,Recrutement & intérim,GE,https://careers.specitec.com/jobs,jsonld,https://careers.specitec.com/jobs,agence,,specitec.com
 Michael Page,Recrutement & intérim,ZH,https://www.michaelpage.ch,,,agence,,
-Academic Work,Recrutement & intérim,ZH,https://www.academicwork.ch/offres-emploi,,,agence,"robots.txt interdit /api/, d'où vient la liste",
+Academic Work,Recrutement & intérim,ZH,https://www.academicwork.ch/offres-emploi,academicwork,https://www.academicwork.ch/sitemap.xml,agence,,academicwork.ch
 Adecco,Recrutement & intérim,ZH,https://www.adecco.ch,,,agence,,
 Randstad,Recrutement & intérim,ZH,https://www.randstad.ch/fr/emploi/,,,agence,,
 Manpower,Recrutement & intérim,GE,https://www.manpower.ch/fr,,,agence,,
