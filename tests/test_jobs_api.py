@@ -124,6 +124,23 @@ def test_recherche_plein_texte_bm25(client):
     assert client.get("/jobs", params={"q": "boulanger"}).json()["total"] == 0
 
 
+def test_recherche_le_titre_exact_avant_un_mot_repete(tmp_path, monkeypatch):
+    monkeypatch.delenv("JOB_REC_TOKEN", raising=False)
+    path = tmp_path / "jobs.duckdb"
+    offers = [
+        ("Cloud Security Engineer", "Acme", "Genève", "Engineer " * 12, 1, None, None, None),
+        ("Consultant", "Beta", "Genève", "Avec le data engineer.", 1, None, None, None),
+        ("Data Protection Engineer", "Gamma", "Genève", "Tokens.", 1, None, None, None),
+        ("Data engineer confirmé", "Delta", "Lausanne", LONG * 4, 30, None, None, None),
+    ]
+    _write_db(path, offers)
+    with TestClient(api.create_app(path)) as c:
+        body = c.get("/jobs", params={"q": "data engineer"}).json()
+    assert _titles(body) == ["Data engineer confirmé", "Data Protection Engineer",
+                             "Consultant", "Cloud Security Engineer"]
+    assert body["total"] == 4  # l'ordre change, aucune offre ne disparaît
+
+
 def test_tri_recent_force_avec_une_recherche(client):
     body = client.get("/jobs", params={"q": "python sql", "sort": "recent"}).json()
     assert _titles(body) == ["Data Engineer", "Développeur IA", "Data Analyst"]
@@ -469,14 +486,15 @@ JOBS_GOLDEN = [
 ]
 
 
-def test_jobs_sans_familles_meme_reponse_qu_avant(tmp_path, monkeypatch):
+@pytest.mark.parametrize("params, total, companies, digest, cantons", JOBS_GOLDEN)
+def test_jobs_sans_familles_meme_reponse_qu_avant(tmp_path, monkeypatch, params, total,
+                                                  companies, digest, cantons):
     monkeypatch.delenv("JOB_REC_TOKEN", raising=False)
     with TestClient(api.create_app(_fixtures_db(tmp_path / "jobs.duckdb"))) as c:
-        for params, total, companies, digest, cantons in JOBS_GOLDEN:
-            body = c.get("/jobs", params={**params, "per_page": 50}).json()
-            ids = ",".join(j["id"] for j in body["jobs"])
-            assert (body["total"], body["companies"]) == (total, companies), params
-            assert hashlib.sha256(ids.encode()).hexdigest()[:16] == digest, params
-            assert body["facets"]["cantons"] == cantons, params
-            # Sans filtre familles, leur facette compte exactement les `total` résultats
-            assert sum(body["facets"]["families"].values()) == total, params
+        body = c.get("/jobs", params={**params, "per_page": 50}).json()
+    ids = ",".join(j["id"] for j in body["jobs"])
+    assert (body["total"], body["companies"]) == (total, companies)
+    assert body["facets"]["cantons"] == cantons
+    # Sans filtre familles, leur facette compte exactement les `total` résultats
+    assert sum(body["facets"]["families"].values()) == total
+    assert hashlib.sha256(ids.encode()).hexdigest()[:16] == digest

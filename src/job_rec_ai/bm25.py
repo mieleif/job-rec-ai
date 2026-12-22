@@ -54,3 +54,11 @@ class BM25:
             ids, tf = self.postings[word]
             scores[ids] += q_count * self.idf(word) * tf * (self.k1 + 1) / (tf + norm[ids])
         return scores
+
+    def matched_words(self, query: list[str]) -> np.ndarray:
+        """Pour chaque document, combien de mots distincts de la requête il contient."""
+        counts = np.zeros(self.n, dtype=int)
+        for word in set(query):
+            if word in self.postings:
+                counts[self.postings[word][0]] += 1
+        return counts
