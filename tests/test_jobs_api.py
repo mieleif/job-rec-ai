@@ -475,10 +475,11 @@ def test_recommend_familles_meme_ordre_que_sans_filtre(tmp_path, monkeypatch):
 
 
 # /jobs sur la base des 13 fixtures, relevé sur main (75e33fa) AVANT l'ajout des familles :
+# (ordre de « data » relevé de nouveau le 2026-12-22 : le titre passe avant le score BM25)
 # total, employeurs, condensé de la liste ordonnée des id (per_page=50) et facette cantons.
 JOBS_GOLDEN = [
     ({}, 54, 13, "2e002f2d6a3c0352", {"GE": 37, "VD": 13, "VS": 2}),
-    ({"q": "data"}, 23, 9, "4db1a1e97fe36368", {"GE": 19, "VD": 4}),
+    ({"q": "data"}, 23, 9, "b6efa8becd5c4c26", {"GE": 19, "VD": 4}),
     ({"q": "python sql", "sort": "recent"}, 3, 3, "6176097068dab51f", {"GE": 3}),
     ({"cantons": "GE,VD"}, 50, 13, "8313181d78f87d84", {"GE": 37, "VD": 13, "VS": 2}),
     ({"workload_min": 80}, 52, 13, "d5513116c238544d", {"GE": 35, "VD": 13, "VS": 2}),

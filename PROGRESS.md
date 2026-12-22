@@ -20,6 +20,11 @@ Tests du projet : 572 réussis (2026-12-11) ; Ruff valide.
 
 ## Décisions
 
+- **2026-12-22 · Recherche : le titre avant le score BM25.** BM25 additionne les mots : pour
+  « data engineer », une annonce qui répète « engineer » passait devant l'offre titrée « Data
+  engineer ». GET /jobs trie donc d'abord selon l'endroit où tombent les mots (à la suite dans
+  le titre, titre ou entreprise, ailleurs, une partie seulement), puis par BM25. Aucune offre
+  retirée : totaux et facettes identiques. `/recommend` et les offres semblables inchangés.
 - **2026-12-11 · Randstad et Michael Page, par le connecteur JSON-LD.** La note du 05.11 (« sites
   maison sans JSON-LD ») était fausse pour ces deux-là : leurs annonces sont balisées, c'est
   leur liste qui sort du schéma du connecteur. Plutôt que deux connecteurs de plus, le
