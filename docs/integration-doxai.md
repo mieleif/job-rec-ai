@@ -117,7 +117,7 @@ offre expirée disparaît des routes (404). Recherche par `id` en O(1) (dictionn
 | `workload_min`, `workload_max` | 0 à 100 ; une offre est gardée si sa plage de taux **recouvre** la plage demandée ; sans taux affiché, elle compte pour 100 % ; `workload_min > workload_max` → `422` |
 | `posted_within_days` | publiée depuis au plus n jours (0 à 3650) ; sans date de publication (Prospective), la date de première collecte |
 | `page`, `per_page` | `page` ≥ 1 ; `per_page` 1 à 50 (20 par défaut) |
-| `sort` | `relevance` (défaut si `q`) ou `recent` (défaut sinon : `posted_at` décroissant, sans date à la fin) |
+| `sort` | `relevance` (défaut si `q` : mots à la suite dans le titre, puis tous dans le titre ou l'entreprise, puis tous ailleurs, puis une partie ; BM25 départage) ou `recent` (défaut sinon : `posted_at` décroissant, sans date à la fin) |
 
 ```json
 { "total": 412, "page": 1, "per_page": 20, "companies": 41,

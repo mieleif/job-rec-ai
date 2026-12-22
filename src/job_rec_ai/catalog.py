@@ -132,6 +132,16 @@ def _desc(value: str) -> tuple:
     return tuple(-ord(c) for c in value)
 
 
+def _match_tier(job: dict, terms: list[str]) -> int:
+    """Où tombent les mots d'une recherche, pour une offre qui les contient tous :
+    3 = à la suite dans le titre, 2 = tous dans le titre ou l'entreprise, 1 = ailleurs."""
+    title = [w for w in tokenize(job["title"]) if w not in STOPWORDS]
+    size = len(terms)
+    if any(title[i:i + size] == terms for i in range(len(title) - size + 1)):
+        return 3
+    return 2 if set(terms) <= {*title, *tokenize(job["company"])} else 1
+
+
 def search(jobs: list[dict], index: BM25, query: Query, today: date) -> dict:
     """GET /jobs : filtre, facettes, tri et page. `index` : BM25 sur titre + entreprise +
     description, construit sur `jobs` dans le même ordre."""
@@ -149,7 +159,7 @@ def search(jobs: list[dict], index: BM25, query: Query, today: date) -> dict:
         # Sans date de publication (Prospective n'en donne pas) : la date de première collecte
         if since and (job["posted_at"] or job.get("first_seen") or "") < since:
             continue
-        matching.append((float(scores[i]) if scores is not None else 0.0, job))
+        matching.append((i, job))
 
     def in_cantons(job: dict) -> bool:
         return not query.cantons or job["canton"] in query.cantons
@@ -161,11 +171,20 @@ def search(jobs: list[dict], index: BM25, query: Query, today: date) -> dict:
     facets = Counter(job["canton"] for _, job in matching if job["canton"] and in_families(job))
     family_facets = Counter(job["family"] for _, job in matching
                             if job["family"] and in_cantons(job))
-    hits = [(s, j) for s, j in matching if in_cantons(j) and in_families(j)]
+    hits = [(i, j) for i, j in matching if in_cantons(j) and in_families(j)]
 
     sort = query.sort or ("relevance" if scores is not None else "recent")
     if sort == "relevance" and scores is not None:
-        hits.sort(key=lambda hit: (-hit[0], *_recent_key(hit[1])))
+        # BM25 additionne les mots : « engineer » répété battrait un titre « Data Engineer ».
+        # D'abord où tombent les mots (0 = il en manque un), puis le score.
+        matched = index.matched_words(terms)
+
+        def relevance_key(hit: tuple[int, dict]) -> tuple:
+            i, job = hit
+            tier = _match_tier(job, terms) if matched[i] == len(terms) else 0
+            return (-tier, -float(scores[i]), *_recent_key(job))
+
+        hits.sort(key=relevance_key)
     else:
         hits.sort(key=lambda hit: _recent_key(hit[1]))
 

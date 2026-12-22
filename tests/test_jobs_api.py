@@ -124,6 +124,23 @@ def test_recherche_plein_texte_bm25(client):
     assert client.get("/jobs", params={"q": "boulanger"}).json()["total"] == 0
 
 
+def test_recherche_le_titre_exact_avant_un_mot_repete(tmp_path, monkeypatch):
+    monkeypatch.delenv("JOB_REC_TOKEN", raising=False)
+    path = tmp_path / "jobs.duckdb"
+    offers = [
+        ("Cloud Security Engineer", "Acme", "Genève", "Engineer " * 12, 1, None, None, None),
+        ("Consultant", "Beta", "Genève", "Avec le data engineer.", 1, None, None, None),
+        ("Data Protection Engineer", "Gamma", "Genève", "Tokens.", 1, None, None, None),
+        ("Data engineer confirmé", "Delta", "Lausanne", LONG * 4, 30, None, None, None),
+    ]
+    _write_db(path, offers)
+    with TestClient(api.create_app(path)) as c:
+        body = c.get("/jobs", params={"q": "data engineer"}).json()
+    assert _titles(body) == ["Data engineer confirmé", "Data Protection Engineer",
+                             "Consultant", "Cloud Security Engineer"]
+    assert body["total"] == 4  # l'ordre change, aucune offre ne disparaît
+
+
 def test_tri_recent_force_avec_une_recherche(client):
     body = client.get("/jobs", params={"q": "python sql", "sort": "recent"}).json()
     assert _titles(body) == ["Data Engineer", "Développeur IA", "Data Analyst"]
@@ -458,10 +475,11 @@ def test_recommend_familles_meme_ordre_que_sans_filtre(tmp_path, monkeypatch):
 
 
 # /jobs sur la base des 13 fixtures, relevé sur main (75e33fa) AVANT l'ajout des familles :
+# (ordre de « data » relevé de nouveau le 2026-12-22 : le titre passe avant le score BM25)
 # total, employeurs, condensé de la liste ordonnée des id (per_page=50) et facette cantons.
 JOBS_GOLDEN = [
     ({}, 54, 13, "2e002f2d6a3c0352", {"GE": 37, "VD": 13, "VS": 2}),
-    ({"q": "data"}, 23, 9, "4db1a1e97fe36368", {"GE": 19, "VD": 4}),
+    ({"q": "data"}, 23, 9, "b6efa8becd5c4c26", {"GE": 19, "VD": 4}),
     ({"q": "python sql", "sort": "recent"}, 3, 3, "6176097068dab51f", {"GE": 3}),
     ({"cantons": "GE,VD"}, 50, 13, "8313181d78f87d84", {"GE": 37, "VD": 13, "VS": 2}),
     ({"workload_min": 80}, 52, 13, "d5513116c238544d", {"GE": 35, "VD": 13, "VS": 2}),
@@ -469,14 +487,15 @@ JOBS_GOLDEN = [
 ]
 
 
-def test_jobs_sans_familles_meme_reponse_qu_avant(tmp_path, monkeypatch):
+@pytest.mark.parametrize("params, total, companies, digest, cantons", JOBS_GOLDEN)
+def test_jobs_sans_familles_meme_reponse_qu_avant(tmp_path, monkeypatch, params, total,
+                                                  companies, digest, cantons):
     monkeypatch.delenv("JOB_REC_TOKEN", raising=False)
     with TestClient(api.create_app(_fixtures_db(tmp_path / "jobs.duckdb"))) as c:
-        for params, total, companies, digest, cantons in JOBS_GOLDEN:
-            body = c.get("/jobs", params={**params, "per_page": 50}).json()
-            ids = ",".join(j["id"] for j in body["jobs"])
-            assert (body["total"], body["companies"]) == (total, companies), params
-            assert hashlib.sha256(ids.encode()).hexdigest()[:16] == digest, params
-            assert body["facets"]["cantons"] == cantons, params
-            # Sans filtre familles, leur facette compte exactement les `total` résultats
-            assert sum(body["facets"]["families"].values()) == total, params
+        body = c.get("/jobs", params={**params, "per_page": 50}).json()
+    ids = ",".join(j["id"] for j in body["jobs"])
+    assert (body["total"], body["companies"]) == (total, companies)
+    assert body["facets"]["cantons"] == cantons
+    # Sans filtre familles, leur facette compte exactement les `total` résultats
+    assert sum(body["facets"]["families"].values()) == total
+    assert hashlib.sha256(ids.encode()).hexdigest()[:16] == digest
