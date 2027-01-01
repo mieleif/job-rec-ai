@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 from urllib.robotparser import RobotFileParser
 
 import httpx
+from protego import Protego
 
 USER_AGENT = "job-rec-ai/0.1 (+https://github.com/mieleif/job-rec-ai)"
 RETRY_STATUSES = {429, 500, 502, 503, 504}
@@ -46,13 +47,33 @@ class BlockedByBotProtection(Exception):
     """
 
 
+class RobotsRules:
+    """Les règles d'un robots.txt pour notre user-agent.
+
+    urllib ignore les jokers et s'arrête à la première règle qui correspond : pour lui,
+    « Allow: /*/careers … Disallow: / » (Avature, TotalEnergies) interdit /fr_FR/careers,
+    que le site autorise. Quand il refuse, on relit donc les règles selon la norme (RFC 9309 :
+    jokers, règle la plus longue) avec Protego, le lecteur de Scrapy. Seulement quand il
+    refuse : les sites déjà collectés gardent exactement le même verdict.
+    """
+
+    def __init__(self, text: str):
+        self._basic = RobotFileParser()
+        self._basic.parse(text.splitlines())
+        self._standard = Protego.parse(text)
+
+    def allows(self, url: str) -> bool:
+        return (self._basic.can_fetch(USER_AGENT, url)
+                or self._standard.can_fetch(url, USER_AGENT))
+
+
 class PoliteClient:
     def __init__(self, delay: float = 1.0, max_retries: int = 4,
                  transport: httpx.BaseTransport | None = None, sleep=time.sleep):
         self.delay = delay
         self.max_retries = max_retries
         self._sleep = sleep  # injectable : les tests ne veulent pas vraiment attendre
-        self._robots: dict[str, RobotFileParser] = {}
+        self._robots: dict[str, RobotsRules] = {}
         self._last_request: dict[str, float] = {}
         self._client = httpx.Client(
             headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
@@ -71,18 +92,15 @@ class PoliteClient:
         parts = urlsplit(url)
         origin = f"{parts.scheme}://{parts.netloc}"
         if origin not in self._robots:
-            parser = RobotFileParser()
+            rules = ""  # pas de robots.txt (404) : la convention est que tout est permis
             response = self._send("GET", f"{origin}/robots.txt", check_robots=False)
             if response.status_code >= 500:
                 # Serveur en panne : dans le doute, on s'abstient (RFC 9309)
-                parser.disallow_all = True
-            elif response.status_code >= 400:
-                # Pas de robots.txt (404) : la convention est que tout est permis
-                parser.parse([])
-            else:
-                parser.parse(response.text.splitlines())
-            self._robots[origin] = parser
-        return self._robots[origin].can_fetch(USER_AGENT, url)
+                rules = "User-agent: *\nDisallow: /"
+            elif response.status_code < 400:
+                rules = response.text
+            self._robots[origin] = RobotsRules(rules)
+        return self._robots[origin].allows(url)
 
     def _wait_turn(self, host: str) -> None:
         elapsed = time.monotonic() - self._last_request.get(host, float("-inf"))

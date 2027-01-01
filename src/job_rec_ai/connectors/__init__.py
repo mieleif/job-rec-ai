@@ -1,6 +1,7 @@
 """Un connecteur par ATS, et non un scraper par site : 1 connecteur = N entreprises."""
 
 from job_rec_ai.connectors.academicwork import AcademicWorkConnector
+from job_rec_ai.connectors.avature import AvatureConnector
 from job_rec_ai.connectors.base import Connector
 from job_rec_ai.connectors.cern import CernConnector
 from job_rec_ai.connectors.cornerstone import CornerstoneConnector
@@ -21,7 +22,8 @@ REGISTRY: dict[str, Connector] = {
                         SuccessFactorsConnector(), JsonLdConnector(), OracleConnector(),
                         TaleoConnector(), PhenomConnector(), UnCareersConnector(),
                         CernConnector(), WorkableConnector(), CornerstoneConnector(),
-                        ProspectiveConnector(), AcademicWorkConnector())
+                        ProspectiveConnector(), AcademicWorkConnector(),
+                        AvatureConnector())
 }
 
 __all__ = ["REGISTRY", "Connector"]

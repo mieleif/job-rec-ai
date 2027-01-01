@@ -3,22 +3,37 @@
 Le carnet de bord du projet : où on en est, ce qu'on a décidé et pourquoi, la suite.
 Les tâches cochables restent dans [ROADMAP.md](ROADMAP.md) ; ce fichier ne les recopie pas.
 
-_Dernière mise à jour : 2026-12-11_
+_Dernière mise à jour : 2027-01-01_
 
 ## Où on en est
 
 | Étape | Checkpoint | Ce qui reste |
 |---|---|---|
 | M0 · Setup | 9/9 (avec une note locale, voir « Contraintes ») | règles perso dans `CLAUDE.md`, Milestones GitHub, questions de contrôle |
-| M1 · Collecte | **8/8** (fixtures réelles pour les 14 connecteurs) | **4 825 offres actives** en production, 26 cantons, 68 employeurs (collecte du 02.12) ; 15 sources Workday en 429 ; note HTTP et questions de contrôle restantes |
+| M1 · Collecte | **8/8** (fixtures réelles pour les 15 connecteurs) | **4 825 offres actives** en production, 26 cantons, 68 employeurs (collecte du 02.12) ; 15 sources Workday en 429 ; note HTTP et questions de contrôle restantes |
 | M2 · Pipeline | 7/7 (livrable : [notebook « 5 graphiques »](notebooks/marche-emploi.ipynb)) | timer actif sur le VPS (03:17 UTC) ; note ETL/ELT, questions de contrôle |
 | M3 · Baseline | code 6/6 ; BM25 en production (`recommend`), nDCG@10 0,779 sur 38 offres notées | 3-4 CV anonymisés de plus, note « mesurer avant d'optimiser », questions de contrôle |
 | M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; **hybride BM25 + Qwen3 en production sur le VPS depuis le 01.12** (PR #26) ; pool de 92 entièrement noté : hybride `bm25+qwen3-8b · cv` 0,667 contre `bm25 · cv` 0,578 de nDCG@10, rerankers sans gain | robustesse (un seul CV), latence de l'API Infomaniak ; voir « Prochaines étapes » |
 | M8 · Production | API déployée sur le VPS, checkpoint API 3/3 lors de sa préparation | suivi et livrables restants dans ROADMAP.md |
 
-Tests du projet : 572 réussis (2026-12-11) ; Ruff valide.
+Tests du projet : 590 réussis (2027-01-01) ; Ruff valide.
 
 ## Décisions
+
+- **2027-01-01 · Connecteur Avature, pour TotalEnergies (demande de Leif).** 21 offres, toutes à
+  Genève (négoce, IT, stages), le même nombre que le site ; la source est la recherche
+  « Suisse » donnée par Leif, suivie à chaque collecte. Avature n'a ni API publique ni
+  JSON-LD : on lit son gabarit HTML (encadrés « article--details »). Compromis : un gabarit
+  peut changer ; plus rien de lisible = erreur, pas une collecte vide. Écartés : le flux RSS
+  de la recherche (non examiné, la page suffit) et la présentation du groupe en pied de page,
+  en français même sous une annonce en anglais.
+  - Interface `fr_FR` (le lien de Leif) : titres de section en français, annonces en anglais.
+  - HSBC et Takeda sont aussi sur Avature : leur `board` reste à trouver et à vérifier.
+  - **robots.txt** : urllib ignore les jokers, et refusait à tort `Allow: /*/careers`. Quand il
+    refuse, Protego (lecteur de Scrapy, RFC 9309) tranche ; quand il accepte, rien ne change.
+    Peut débloquer un employeur refusé à tort (Specitec ?), à voir à la prochaine collecte.
+    Limite connue, inchangée : un `Disallow` à joker qu'urllib ne voit pas n'est pas respecté.
+  - Pas vérifié : la collecte depuis l'IP du VPS.
 
 - **2026-12-22 · Recherche : le titre avant le score BM25.** BM25 additionne les mots : pour
   « data engineer », une annonce qui répète « engineer » passait devant l'offre titrée « Data
@@ -616,6 +631,9 @@ Tests du projet : 572 réussis (2026-12-11) ; Ruff valide.
 8. Finir M0 : règles perso dans `CLAUDE.md`, Milestones GitHub.
 
 ## Journal des sessions
+
+- **2027-01-01 (TotalEnergies)** : 15e connecteur (Avature), 21 offres collectées en local ;
+  rien de déployé. Jokers de robots.txt lus par Protego. Ruff valide, 590 tests.
 
 - **2026-12-11 (Randstad, Michael Page)** : connecteur `jsonld` étendu, 629 offres collectées
   en local ; rien de déployé. Canton de repli retiré aux agences. Ruff valide, 572 tests.

@@ -3,7 +3,7 @@ import pytest
 from fake_ats import transport
 
 from job_rec_ai.connectors.base import get_html_or_skip
-from job_rec_ai.http import BlockedByBotProtection, DisallowedByRobots, PoliteClient
+from job_rec_ai.http import BlockedByBotProtection, DisallowedByRobots, PoliteClient, RobotsRules
 
 
 def make_client(handler, sleeps):
@@ -182,3 +182,20 @@ def test_user_agent_identifiable():
     with make_client(handler, []) as client:
         client.get_json("https://x.example/jobs")
     assert all("job-rec-ai" in ua and "github.com" in ua for ua in seen)
+
+
+@pytest.mark.parametrize("path, allowed", [
+    ("/fr_FR/careers/JobDetail/X/1", True),   # joker : urllib seul dirait non
+    ("/careers/SearchJobs/", True),
+    ("/fr_FR/interne", False),
+    ("/fr_FR/careers/x?qtvc=1", False),       # la règle la plus longue l'emporte
+])
+def test_robots_jokers_et_regle_la_plus_longue(path, allowed):
+    rules = RobotsRules("User-agent: *\nAllow: /$\nAllow: /careers\nAllow: /*/careers\n"
+                        "Disallow: /*/careers/*qtvc=\nDisallow: /")
+    assert rules.allows(f"https://x.example{path}") is allowed
+
+
+def test_robots_interdiction_qui_nous_vise():
+    rules = RobotsRules("User-agent: job-rec-ai\nDisallow: /\n\nUser-agent: *\nAllow: /")
+    assert not rules.allows("https://x.example/jobs")
