@@ -7,8 +7,8 @@ Ni API publique ni balisage JobPosting : on lit le gabarit HTML standard d'Avatu
 Le premier encadré, sans titre, donne les faits (pays, ville, contrat…) ; les suivants sont les
 sections de l'annonce. La date de publication n'est que dans la liste.
 Les libellés suivent la langue de l'interface, fixée par l'URL du board (fr_FR, en_US).
-Un gabarit peut changer : plus aucune annonce lisible = erreur, pas une collecte vide qui
-expirerait toutes les offres.
+Un gabarit peut changer : liste incomplète ou trop d'annonces illisibles = erreur, pas une
+collecte partielle qui expirerait des offres encore en ligne.
 """
 
 import logging
@@ -26,6 +26,9 @@ from job_rec_ai.models import Job
 from job_rec_ai.text import clean_html, normalize
 
 MAX_PAGES = 60
+# Au-delà d'une annonce illisible sur cinq, c'est le gabarit qui a changé : mieux vaut une erreur
+# que d'expirer des offres en ligne. En deçà, une annonce mal remplie ne bloque pas les autres.
+MAX_UNREADABLE_SHARE = 0.2
 log = logging.getLogger(__name__)
 
 # Libellés des faits qui ont leur propre champ dans Job, en français et en anglais
@@ -37,6 +40,12 @@ _JOB_PATH = re.compile(r"/JobDetail/(?:[^/]+/)?(\d+)/?$")
 
 def _text(tag: Tag | None) -> str:
     return tag.get_text(" ", strip=True) if tag else ""
+
+
+def announced_total(html: str) -> int:
+    """Le nombre d'offres annoncé par la liste (aria-label « 21 résultats ») ; 0 si absent."""
+    legend = BeautifulSoup(html, "html.parser").select_one(".list-controls__text__legend")
+    return int(re.sub(r"\D", "", legend.get("aria-label", "")) or 0) if legend else 0
 
 
 def read_list(html: str, page_url: str) -> tuple[list[dict], str | None]:
@@ -60,19 +69,20 @@ def read_advert(html: str) -> dict | None:
         # l'annonce est en anglais : il fausserait la langue et la recherche
         if article.find_parent(class_="section__about"):
             continue
-        heading = _text(article.select_one(".article__header__text__title"))
+        fields = []
         for entry in article.select(".article__content__view__field"):
-            label = _text(entry.select_one(".article__content__view__field__label"))
             value = entry.select_one(".article__content__view__field__value")
-            if value is None or not _text(value):
-                continue
-            if heading:
-                sections.append([heading, value.decode_contents().strip()])
-                heading = ""  # un titre ne sert qu'une fois
-            elif label:
-                facts.append([label, _text(value)])
-            elif sections:  # la suite, sans titre, de la section précédente
-                sections[-1][1] += value.decode_contents().strip()
+            if value is not None and _text(value):
+                fields.append((_text(entry.select_one(".article__content__view__field__label")),
+                               value))
+        heading = _text(article.select_one(".article__header__text__title"))
+        if not heading and any(label for label, _ in fields):  # l'encadré des faits
+            facts += [[label, _text(value)] for label, value in fields if label]
+        elif fields:
+            # Un <div> par champ : deux textes nus ne doivent pas se coller
+            sections.append([heading, "".join(
+                f"<div>{f'{escape(label)} : ' if label else ''}"
+                f"{value.decode_contents().strip()}</div>" for label, value in fields)])
     return {"facts": facts, "sections": sections} if facts and sections else None
 
 
@@ -108,38 +118,44 @@ class AvatureConnector:
 
     def fetch(self, board: str, company: str, client: PoliteClient,
               keep: LocationFilter) -> dict:
-        rows, page_url, visited = {}, board, set()
+        rows, page_url, visited, total = {}, board, set(), 0
         while page_url and page_url not in visited:
             if len(visited) == MAX_PAGES:
-                log.warning("%s : arrêt après %d pages, il en reste", board, MAX_PAGES)
-                break
+                raise ValueError(f"{board} : plus de {MAX_PAGES} pages, liste incomplète")
             visited.add(page_url)
-            found, page_url = read_list(client.get_html(page_url), page_url)
+            current = page_url
+            html = client.get_html(current)
+            total = announced_total(html)
+            found, page_url = read_list(html, current)
+            if not found:  # même en page 2 : une liste partielle expirerait le reste
+                raise ValueError(f"aucune annonce dans {current}")
             for row in found:
                 rows.setdefault(row["url"], row)
-        if not rows:
-            raise ValueError(f"aucune annonce dans {board}")
+        if len(rows) < total:  # page suivante non suivie, ou offre retirée pendant la lecture
+            raise ValueError(f"{board} : {len(rows)} annonces listées sur {total}")
 
-        postings, readable = [], 0
+        postings, readable, unreadable = [], 0, 0
         for row in rows.values():
             page = get_html_or_skip(client, row["url"])  # retirée depuis la liste : None
             advert = read_advert(page) if page else None
             # Sans lieu, tout serait filtré sans bruit (libellés changés ?) : illisible
             if advert is None or not _location(advert):
                 if page:
+                    unreadable += 1
                     log.warning("pas d'annonce lisible dans %s", row["url"])
                 continue
             readable += 1
             if keep(_location(advert)):
                 postings.append({**row, **advert})
-        if not readable:
-            raise ValueError(f"aucune annonce lisible depuis {board} : le site a changé ?")
+        if not readable or unreadable > MAX_UNREADABLE_SHARE * (readable + unreadable):
+            raise ValueError(f"{readable} annonces lisibles, {unreadable} illisibles depuis "
+                             f"{board} : le site a changé ?")
         return envelope(self.name, company, board, postings)
 
     def parse(self, payload: dict) -> list[Job]:
         def to_fields(posting: dict) -> dict:
             known, others = _facts(posting)
-            content = "".join(f"<h2>{escape(title)}</h2>{body}"
+            content = "".join((f"<h2>{escape(title)}</h2>" if title else "") + body
                               for title, body in posting["sections"])
             if others:
                 # Un paragraphe, pas une liste : elle se collerait aux puces du profil

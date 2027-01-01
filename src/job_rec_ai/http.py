@@ -21,7 +21,8 @@ from urllib.robotparser import RobotFileParser
 import httpx
 from protego import Protego
 
-USER_AGENT = "job-rec-ai/0.1 (+https://github.com/mieleif/job-rec-ai)"
+ROBOT_NAME = "job-rec-ai"  # le nom à chercher dans robots.txt
+USER_AGENT = f"{ROBOT_NAME}/0.1 (+https://github.com/mieleif/job-rec-ai)"
 RETRY_STATUSES = {429, 500, 502, 503, 504}
 MAX_REDIRECTS = 5
 # Le serveur n'a pas pu être joint, n'a pas répondu à temps (ge.ch) ou a coupé la connexion
@@ -54,7 +55,9 @@ class RobotsRules:
     « Allow: /*/careers … Disallow: / » (Avature, TotalEnergies) interdit /fr_FR/careers,
     que le site autorise. Quand il refuse, on relit donc les règles selon la norme (RFC 9309 :
     jokers, règle la plus longue) avec Protego, le lecteur de Scrapy. Seulement quand il
-    refuse : les sites déjà collectés gardent exactement le même verdict.
+    refuse : les sites déjà collectés gardent exactement le même verdict. Protego cherche le nom
+    du groupe n'importe où dans ce qu'on lui donne : le nom seul, sinon un groupe « GitHub »
+    nous viserait à cause de l'adresse de contact.
     """
 
     def __init__(self, text: str):
@@ -64,7 +67,7 @@ class RobotsRules:
 
     def allows(self, url: str) -> bool:
         return (self._basic.can_fetch(USER_AGENT, url)
-                or self._standard.can_fetch(url, USER_AGENT))
+                or self._standard.can_fetch(url, ROBOT_NAME))
 
 
 class PoliteClient:

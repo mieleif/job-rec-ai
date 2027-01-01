@@ -16,7 +16,7 @@ _Dernière mise à jour : 2027-01-01_
 | M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; **hybride BM25 + Qwen3 en production sur le VPS depuis le 01.12** (PR #26) ; pool de 92 entièrement noté : hybride `bm25+qwen3-8b · cv` 0,667 contre `bm25 · cv` 0,578 de nDCG@10, rerankers sans gain | robustesse (un seul CV), latence de l'API Infomaniak ; voir « Prochaines étapes » |
 | M8 · Production | API déployée sur le VPS, checkpoint API 3/3 lors de sa préparation | suivi et livrables restants dans ROADMAP.md |
 
-Tests du projet : 590 réussis (2027-01-01) ; Ruff valide.
+Tests du projet : 597 réussis (2027-01-01) ; Ruff valide.
 
 ## Décisions
 
@@ -24,7 +24,8 @@ Tests du projet : 590 réussis (2027-01-01) ; Ruff valide.
   Genève (négoce, IT, stages), le même nombre que le site ; la source est la recherche
   « Suisse » donnée par Leif, suivie à chaque collecte. Avature n'a ni API publique ni
   JSON-LD : on lit son gabarit HTML (encadrés « article--details »). Compromis : un gabarit
-  peut changer ; plus rien de lisible = erreur, pas une collecte vide. Écartés : le flux RSS
+  peut changer ; liste incomplète (comparée au total affiché) ou plus d'une annonce
+  illisible sur cinq = erreur, pas une collecte partielle qui expirerait des offres en ligne. Écartés : le flux RSS
   de la recherche (non examiné, la page suffit) et la présentation du groupe en pied de page,
   en français même sous une annonce en anglais.
   - Interface `fr_FR` (le lien de Leif) : titres de section en français, annonces en anglais.
@@ -633,7 +634,7 @@ Tests du projet : 590 réussis (2027-01-01) ; Ruff valide.
 ## Journal des sessions
 
 - **2027-01-01 (TotalEnergies)** : 15e connecteur (Avature), 21 offres collectées en local ;
-  rien de déployé. Jokers de robots.txt lus par Protego. Ruff valide, 590 tests.
+  rien de déployé. Jokers de robots.txt lus par Protego. Ruff valide, 597 tests.
 
 - **2026-12-11 (Randstad, Michael Page)** : connecteur `jsonld` étendu, 629 offres collectées
   en local ; rien de déployé. Canton de repli retiré aux agences. Ruff valide, 572 tests.

@@ -199,3 +199,9 @@ def test_robots_jokers_et_regle_la_plus_longue(path, allowed):
 def test_robots_interdiction_qui_nous_vise():
     rules = RobotsRules("User-agent: job-rec-ai\nDisallow: /\n\nUser-agent: *\nAllow: /")
     assert not rules.allows("https://x.example/jobs")
+
+
+def test_robots_groupe_d_un_autre_robot():
+    # « github » est dans l'adresse de contact de notre user-agent, pas dans notre nom
+    rules = RobotsRules("User-agent: GitHub\nAllow: /\n\nUser-agent: *\nDisallow: /")
+    assert not rules.allows("https://x.example/jobs")

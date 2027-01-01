@@ -16,6 +16,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "avature.json"
 SITE = "https://jobs.avature.example"
 LIST, JOB = "/fr_FR/careers/SearchJobs/", "/fr_FR/careers/JobDetail"
 BOARD = f"{SITE}{LIST}?3834=%5B41579%5D&jobRecordsPerPage=2"
+CHANGED = "aucune annonce|illisibles|1 annonces listées sur 2"
 ROBOTS = "User-agent: *\nAllow: /$\nAllow: /careers\nAllow: /*/careers\nDisallow: /"
 
 
@@ -25,10 +26,12 @@ def _result(path, title, posted="24-12-2026"):
             f'<a href="{SITE}/fr_FR/careers/ApplicationMethods?jobId=1">Postuler</a></div>')
 
 
-def _list(*results, following=None):
+def _list(*results, following=None, total=None):
     link = (f'<a class="paginationNextLink" href="{BOARD.replace("&", "&amp;")}'
             f'&amp;jobOffset={following}">Suiv</a>' if following else "")
-    return f"<html><body>{''.join(results)}{link}</body></html>"
+    legend = (f'<div class="list-controls__text__legend" aria-label="{total} résultats">1-2</div>'
+              if total else "")
+    return f"<html><body>{legend}{''.join(results)}{link}</body></html>"
 
 
 def _field(value, label=None):
@@ -71,7 +74,7 @@ def _client(sleeps, pages, requested=None):
 def test_avature_fetch_et_parse(sleeps):
     pages = {
         LIST: _list(_result("Engineer/1", "Data &amp; AI Engineer"),
-                    _result("Paris/2", "Trader"), following=2),
+                    _result("Paris/2", "Trader"), following=2, total=3),
         # La liste bouge pendant la lecture : l'offre 2 revient en page 2
         f"{LIST}?2": _list(_result("Paris/2", "Trader"), _result("Gone/3", "Retirée")),
         f"{JOB}/Engineer/1": _job(),
@@ -110,11 +113,45 @@ def test_avature_libelles_anglais():
     {LIST: _list(_result("Engineer/1", "X")), f"{JOB}/Engineer/1": "<html>nouveau site</html>"},
     {LIST: _list(_result("Engineer/1", "X")),  # libellés de lieu renommés : tout serait filtré
      f"{JOB}/Engineer/1": _job(labels=("Land", "Ort", "Vertrag", "Bereich"))},
+    {LIST: _list(_result("Engineer/1", "X"), _result("New/2", "Y")),  # nouveau gabarit partiel
+     f"{JOB}/Engineer/1": _job(), f"{JOB}/New/2": "<html>nouveau</html>"},
+    {LIST: _list(_result("Engineer/1", "X"), following=2),  # page 2 en maintenance
+     f"{LIST}?2": "<html>maintenance</html>", f"{JOB}/Engineer/1": _job()},
+    {LIST: _list(_result("Engineer/1", "X"), total=2),  # lien « suivant » renommé
+     f"{JOB}/Engineer/1": _job()},
 ])
 def test_avature_site_change_erreur_explicite(sleeps, pages):
     # Une collecte vide expirerait toutes les offres de l'employeur
-    with _client(sleeps, pages) as client, pytest.raises(ValueError, match="aucune annonce"):
+    with _client(sleeps, pages) as client, pytest.raises(ValueError, match=CHANGED):
         REGISTRY["avature"].fetch(BOARD, "TotalEnergies", client, keep=is_target)
+
+
+def test_avature_annonce_isolee_illisible_toleree(sleeps):
+    pages = {LIST: _list(*(_result(f"J/{i}", f"Job {i}") for i in range(1, 7))),
+             **{f"{JOB}/J/{i}": _job() for i in range(1, 6)}, f"{JOB}/J/6": "<html></html>"}
+    with _client(sleeps, pages) as client:
+        payload = REGISTRY["avature"].fetch(BOARD, "TotalEnergies", client, keep=is_target)
+    assert len(payload["postings"]) == 5
+
+
+def test_avature_liste_trop_longue(sleeps, monkeypatch):
+    monkeypatch.setattr("job_rec_ai.connectors.avature.MAX_PAGES", 1)
+    with (_client(sleeps, {LIST: _list(_result("E/1", "X"), following=2)}) as client,
+          pytest.raises(ValueError, match="liste incomplète")):
+        REGISTRY["avature"].fetch(BOARD, "TotalEnergies", client, keep=is_target)
+
+
+def test_avature_champs_nus_libelles_et_sans_titre():
+    facts = _block(_field("Suisse", "Pays"), _field("GENEVE", "Ville"))
+    advert = read_advert(facts + _block(_field("Une intro.")) + _block(
+        _field("We need you"), _field("Python required"), _field("Lyon", "Ville"), title="Profil"))
+    assert advert["facts"] == [["Pays", "Suisse"], ["Ville", "GENEVE"]]  # pas Lyon
+    payload = {"ats": "avature", "company": "TotalEnergies", "board": BOARD, "postings": [
+        {"url": f"{SITE}{JOB}/X/9", "title": "X", "posted": "", **advert}]}
+    (job,) = REGISTRY["avature"].parse(payload)
+    assert job.description_markdown == (
+        "Une intro.\n\n## Profil\n\nWe need you\n\nPython required\n\nVille : Lyon")
+    assert "you Python" in job.description
 
 
 def test_avature_parse_vraie_fixture():
