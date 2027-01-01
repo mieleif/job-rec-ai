@@ -3,7 +3,7 @@
 Le carnet de bord du projet : où on en est, ce qu'on a décidé et pourquoi, la suite.
 Les tâches cochables restent dans [ROADMAP.md](ROADMAP.md) ; ce fichier ne les recopie pas.
 
-_Dernière mise à jour : 2026-12-11_
+_Dernière mise à jour : 2027-01-01_
 
 ## Où on en est
 
@@ -19,6 +19,20 @@ _Dernière mise à jour : 2026-12-11_
 Tests du projet : 572 réussis (2026-12-11) ; Ruff valide.
 
 ## Décisions
+
+- **2027-01-01 · Rocken : agence référencée mais pas collectée.** Demande de Leif, à partir d'une
+  annonce de rocken.jobs. Le pare-feu Cloudflare du site répond 403 (« Sorry, you have been
+  blocked ») à notre user-agent sur l'annonce et sur les adresses usuelles de sitemap ; seul
+  robots.txt répond. Ce n'est pas un défi « Just a moment » mais un refus : même règle que
+  pour UBS ou Robert Walters, on ne se déguise pas.
+  - Son robots.txt autorise l'indexation (`search=yes`) mais pose `use=reference` et
+    `ai-train=no`. L'usage que DoxAI fait du texte complet (embeddings, analyse par IA)
+    serait donc à faire confirmer, même si le blocage tombait.
+  - Écarté : passer par jobs.ch ou jobscout24, où Rocken a une page entreprise (jobboards).
+  - Voie durable : un flux ou une autorisation donnés par Rocken. Ensuite, vider `blocked`
+    et remplir `ats`/`board`.
+  - Pas vérifié : la réponse du site depuis l'IP du VPS, le balisage, le nombre
+    d'offres et le canton du siège (laissé vide).
 
 - **2026-12-22 · Recherche : le titre avant le score BM25.** BM25 additionne les mots : pour
   « data engineer », une annonce qui répète « engineer » passait devant l'offre titrée « Data
@@ -616,6 +630,9 @@ Tests du projet : 572 réussis (2026-12-11) ; Ruff valide.
 8. Finir M0 : règles perso dans `CLAUDE.md`, Milestones GitHub.
 
 ## Journal des sessions
+
+- **2027-01-01 (Rocken)** : agence ajoutée à `companies.csv`, exclue (403 Cloudflare) ; aucune
+  offre collectée, pas de code modifié.
 
 - **2026-12-11 (Randstad, Michael Page)** : connecteur `jsonld` étendu, 629 offres collectées
   en local ; rien de déployé. Canton de repli retiré aux agences. Ruff valide, 572 tests.
