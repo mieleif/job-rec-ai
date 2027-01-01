@@ -16,9 +16,22 @@ _Dernière mise à jour : 2027-01-01_
 | M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; **hybride BM25 + Qwen3 en production sur le VPS depuis le 01.12** (PR #26) ; pool de 92 entièrement noté : hybride `bm25+qwen3-8b · cv` 0,667 contre `bm25 · cv` 0,578 de nDCG@10, rerankers sans gain | robustesse (un seul CV), latence de l'API Infomaniak ; voir « Prochaines étapes » |
 | M8 · Production | API déployée sur le VPS, checkpoint API 3/3 lors de sa préparation | suivi et livrables restants dans ROADMAP.md |
 
-Tests du projet : 661 réussis (2027-01-01) ; Ruff valide.
+Tests du projet : 663 réussis (2027-01-01) ; Ruff valide.
 
 ## Décisions
+
+- **2027-01-01 · Coop : le texte des annonces, sans changer de source (demande de Leif).**
+  jobs.coop.ch ne publie que les titres ; Prospective diffuse les mêmes annonces avec leur texte
+  et le même code de référence. Prévu d'abord : remplacer la source. Écarté après comparaison :
+  sur 45 annonces tirées au hasard, 9 (encore en ligne chez Coop) manquent chez Prospective, soit
+  environ 550 offres perdues sur 2 788, et toutes les adresses auraient changé. On garde donc
+  jobs.coop.ch et on y ajoute le texte par code de référence (`#texts=<medium>` dans le board).
+  - Essai sur 330 annonces réelles tirées au hasard : 298 gardées, dont 239 (80 %) avec leur texte
+    (médiane 700 caractères) ; familles, niveaux et langues inchangés.
+  - Prospective en panne = Coop en échec cette nuit-là : ses offres gardent leur texte de la veille.
+  - Mémoire de l'API (simulation, 9 400 offres, mode hybride) : 702 Mo au pic contre 670 sans les
+    textes, plafond 1 Go. Ces chiffres se comparent entre eux, pas aux 768 Mo de la revue.
+  - Pas repris : les quelques offres présentes seulement chez Prospective (Fust surtout).
 
 - **2027-01-01 · Revue groupée des PR 37 à 40, avant la mise en ligne.** Le catalogue passerait
   de 5 146 offres en ligne à environ 9 400, avec 135 employeurs collectés au lieu de 74.
@@ -679,11 +692,7 @@ Tests du projet : 661 réussis (2027-01-01) ; Ruff valide.
   durée, mémoire et qualité sur le VPS (le premier essai local non corrigé dépassait 3 h) ;
   les anciens chiffres romands et nDCG@10 ne valent pas mesure du corpus national.
   Après déploiement, `job-rec-ai rederive` applique la nouvelle géographie aux offres en base.
-- Coop : le médium Prospective 1000103 donne les mêmes offres (2 542) avec leur texte, en 13
-  requêtes. À décider avec Leif : les adresses et identifiants de ces offres changeraient.
-- Coop (52,5 % du corpus) : les offres n'ont que leur titre. Ou récupérer la description dans
-  le connecteur SuccessFactors, sinon BM25 et embeddings n'ont rien à comparer (la langue,
-  elle, vient désormais de l'attribut `lang` de l'annonce).
+- Coop : environ une offre sur cinq n'a encore que son titre (absente de Prospective).
 - Langue des annonces : après déploiement de l'image, `backfill-language` (voir
   `deploy/README.md`), sinon la collecte suivante corrige les offres actives d'elle-même.
 
@@ -715,6 +724,9 @@ Tests du projet : 661 réussis (2027-01-01) ; Ruff valide.
 8. Finir M0 : règles perso dans `CLAUDE.md`, Milestones GitHub.
 
 ## Journal des sessions
+
+- **2027-01-01 (textes Coop)** : texte des annonces Coop pris chez Prospective par code de
+  référence ; rien de déployé. Ruff valide, 663 tests.
 
 - **2027-01-01 (revue des PR 37 à 40)** : mémoire de l'API, délai de collecte et cinq défauts de
   collecte corrigés ; étapes dans `deploy/README.md` ; rien de déployé. Ruff valide, 661 tests.

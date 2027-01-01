@@ -57,17 +57,36 @@ def location_of(szas: dict) -> str:
     return _place(szas, "sza_location") or _place(szas, "sza_workplace")
 
 
+def _fetch_jobs(client: PoliteClient, board: str) -> list[dict]:
+    def page(offset: int) -> tuple[list, int]:
+        data = client.get_json(f"{board.rstrip('/')}/jobs",
+                               params={"lang": "fr", "limit": PAGE_SIZE, "offset": offset})
+        return data.get("jobs", []), data.get("total", 0)
+
+    return list(paginate(page, PAGE_SIZE, MAX_PAGES))
+
+
+def _texts(szas: dict) -> list[str]:
+    return [szas[k] for k in _TEXT if szas.get(k)]
+
+
+def texts_by_reference(client: PoliteClient, board: str) -> dict[str, list[str]]:
+    """{code de référence: blocs de texte HTML} du medium, pour un employeur dont le site
+    carrière ne publie que les titres (Coop). Le code est celui de son ATS : même annonce."""
+    found = {}
+    for job in _fetch_jobs(client, board):
+        szas = job.get("szas") or {}
+        if (code := szas.get("sza_reference_code")) and (texts := _texts(szas)):
+            found[str(code).strip()] = texts
+    return found
+
+
 class ProspectiveConnector:
     name = "prospective"
 
     def fetch(self, board: str, company: str, client: PoliteClient,
               keep: LocationFilter) -> dict:
-        def page(offset: int) -> tuple[list, int]:
-            data = client.get_json(f"{board.rstrip('/')}/jobs",
-                                   params={"lang": "fr", "limit": PAGE_SIZE, "offset": offset})
-            return data.get("jobs", []), data.get("total", 0)
-
-        postings = [job for job in paginate(page, PAGE_SIZE, MAX_PAGES)
+        postings = [job for job in _fetch_jobs(client, board)
                     if keep(location_of(job.get("szas") or {}))]
         return envelope(self.name, company, board, postings)
 
@@ -80,9 +99,8 @@ class ProspectiveConnector:
                                        szas.get("sza_pensum.min"), szas.get("sza_pensum.max")),
                 "url": f"{JOB_PAGE}/{job['viewkey']}",
                 "location": location_of(szas),
-                "description": " ".join(clean_html(szas[k]) for k in _TEXT if szas.get(k)),
-                "description_markdown": join_markdown(html_to_markdown(szas[k])
-                                                      for k in _TEXT if szas.get(k)),
+                "description": " ".join(map(clean_html, _texts(szas))),
+                "description_markdown": join_markdown(map(html_to_markdown, _texts(szas))),
                 # La langue de l'annonce (lang=fr de la requête ne traduit que les libellés)
                 "language": job.get("language"),
                 "posted_at": parse_date(job.get("start_date")),
