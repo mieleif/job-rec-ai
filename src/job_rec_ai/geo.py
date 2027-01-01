@@ -44,7 +44,7 @@ _PLACES = {
         "chavannes-de-bogis", "prangins", "bioley-orjulaz",
         "aclens", "vufflens-la-ville", "echallens", "oron-la-ville", "les diablerets",
         "villars-sur-ollon", "leysin", "rennaz", "ollon", "avenches", "cossonay", "lucens",
-        "chexbres", "cully", "sainte-croix", "chateau-d'oex",
+        "chexbres", "cully", "sainte-croix", "chateau-d'oex", "daillens",
     ],
     "FR": [
         "fribourg", "freiburg", "bulle", "villars-sur-glane", "marly", "granges-paccot",
@@ -97,9 +97,11 @@ _PLACES.update({
     "BL": ["basel-landschaft", "basel-land", "baselland", "bale-campagne", "liestal",
            "allschwil", "muttenz", "pratteln", "binningen", "reinach bl"],
     "AG": ["aargau", "argovie", "aarau", "baden", "kaiseraugst", "rheinfelden",
-           "wettingen", "wohlen", "lenzburg", "brugg", "stein ag", "wil ag"],
-    "SO": ["solothurn", "soleure", "olten", "grenchen", "zuchwil", "derendingen"],
-    "LU": ["luzern", "lucerne", "luzerna", "emmen", "kriens", "sursee", "ebikon"],
+           "wettingen", "wohlen", "lenzburg", "brugg", "stein ag", "wil ag",
+           "nussbaumen"],  # Liebherr : Obersiggenthal (AG), pas le hameau thurgovien
+    "SO": ["solothurn", "soleure", "olten", "grenchen", "zuchwil", "derendingen",
+           "subingen"],
+    "LU": ["luzern", "lucerne", "luzerna", "emmen", "kriens", "sursee", "ebikon", "reiden"],
     "ZG": ["zug", "zoug", "baar", "cham", "rotkreuz", "risch"],
     "SZ": ["schwyz", "schwytz", "einsiedeln", "freienbach", "pfaffikon sz", "kussnacht"],
     "UR": ["uri", "altdorf", "schattdorf", "andermatt"],

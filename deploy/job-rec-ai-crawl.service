@@ -16,5 +16,6 @@ ExecStartPost=/usr/bin/docker compose --profile crawl run --rm crawl job-rec-ai 
 # Vecteurs des offres nouvelles (recherche hybride). « - » : sans jeton ou si l'API est en
 # panne, la collecte reste réussie et /recommend continue en BM25
 ExecStartPost=-/usr/bin/docker compose --profile crawl run --rm crawl job-rec-ai embed --prune
-# Garde-fou : une collecte normale prend environ 75 minutes
-TimeoutStartSec=3h
+# Garde-fou : au-delà, la collecte est tuée, et ni `quality` ni `embed` ne passent. Une
+# collecte romande prenait 75 min ; avec 135 employeurs (01.01.2027), elle peut dépasser 3 h
+TimeoutStartSec=6h

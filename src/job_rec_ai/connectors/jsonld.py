@@ -281,7 +281,8 @@ class JsonLdConnector:
                 continue
             places = named_localities(job)
             if not places or any(keep(place) for place in places):
-                rate = page_workload(_clean(job["title"]), clean_html(page))
+                # Sans titre, parse écarte cette annonce seule : ne pas échouer ici pour toutes
+                rate = page_workload(_clean(job.get("title") or ""), clean_html(page))
                 posting = {"url": url, "ld": job, "workload": rate}
                 if not _texts(job):  # rien d'où deviner la langue : celle de la page
                     posting["lang"] = (_HTML_LANG.search(page) or [None, None])[1]

@@ -61,8 +61,9 @@ _LABELLED_RATE = re.compile(
 def page_workload(title: str, text: str) -> str | None:
     """Le taux d'activité écrit dans le texte de l'annonce : sous une étiquette (« Pensum
     40 - 100 % ») ou juste après le titre répété (« Assistente di studio medico (50%) »)."""
-    match = (_LABELLED_RATE.search(text)
-             or re.search(rf"{re.escape(title)}\s*[(,|]?\s*({_RATE})", text))
+    match = _LABELLED_RATE.search(text)
+    if not match and title:  # sans titre, n'importe quel pourcentage de la page conviendrait
+        match = re.search(rf"{re.escape(title)}\s*[(,|]?\s*({_RATE})", text)
     return match.group(1) if match else None
 
 

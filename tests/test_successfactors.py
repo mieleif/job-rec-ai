@@ -360,3 +360,29 @@ def test_annonce_bien_balisee_inchangee():
     page = (f'<div class="joblayouttoken"><span lang="fr" itemprop="description">{long}</span>'
             '</div><div class="joblayouttoken"><span lang="fr">Autre bloc</span></div>')
     assert successfactors.unmarked_texts(JobPostingPage(page)) == []
+
+
+@pytest.mark.parametrize("slug", [
+    "Reiden-Baumaschinenmechaniker-Erdbewegung-(mw)", "Daillens-Apprenti(e)-mécanicien(ne)",
+    "Nussbaumen-Group-Internal-Auditor-(mwd)", "Subingen-Bauführerin-Subingen-(CH)-4553"])
+def test_prefiltre_garde_les_sites_suisses_des_multinationales(slug):
+    """Liebherr et Losinger Marazzi n'écrivent que la commune : sans elle, offre perdue."""
+    assert successfactors.worth_fetching(slug)
+
+
+@pytest.mark.parametrize("slug, title, address, kept", [
+    ("Freiburg-Polier-79108", "Polier", "", False),     # Fribourg-en-Brisgau (Implenia)
+    ("Freiburg-Polierin-1700", "Polierin", "", True),   # Fribourg (Losinger Marazzi)
+    ("Freiburg-Polier-79108", "Polier 79108", "", True),  # une référence, pas un code postal
+    ("Freiburg-Polier-79108", "Polier", '<meta itemprop="streetAddress" content="Fribourg, CH">',
+     True),
+])
+def test_code_postal_etranger_dans_l_url(slug, title, address, kept, sleeps):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/sitemap.xml":
+            return httpx.Response(200, text=f"<url><loc>{SITE}/job/{slug}/1/</loc></url>")
+        return httpx.Response(200, text=f'<span itemprop="title">{title}</span>{address}')
+
+    with PoliteClient(transport=httpx.MockTransport(handler), sleep=sleeps.append) as client:
+        payload = REGISTRY["successfactors"].fetch(SITE, "Acme", client, keep=is_target)
+    assert bool(payload["postings"]) == kept

@@ -238,3 +238,19 @@ def test_vraies_fixtures(ats, canton):
         assert canton_of(job.location) == canton
         assert len(job.description) > 300
         assert job.posted_at
+
+
+def test_umantis_annonces_toutes_refusees(sleeps):
+    pages = {"/Jobs/1": UMANTIS["/Jobs/1?tc=p2"]}  # la liste répond, aucune annonce
+    with pytest.raises(ValueError, match="aucune des 2 annonces"):
+        _run("umantis", f"{SITE}/Jobs/1", sleeps, pages)
+
+
+def test_jsonld_une_annonce_sans_titre_n_arrete_pas_les_autres(sleeps):
+    def page(title):
+        ld = {"@type": "JobPosting", "description": "Texte", **title}
+        return f'<script type="application/ld+json">{json.dumps(ld)}</script>'
+    pages = {"/jobs": '<a href="/jobs/1">a</a><a href="/jobs/2">b</a>',
+             "/jobs/1": page({}), "/jobs/2": page({"title": "Arzt"})}
+    _, jobs = _run("jsonld", f"{SITE}/jobs", sleeps, pages)
+    assert [job.title for job in jobs] == ["Arzt"]

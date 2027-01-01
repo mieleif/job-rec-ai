@@ -81,23 +81,25 @@ class SoliqueConnector:
             entries = _ENTRY.findall(client.get_html(source))
         if not entries:
             raise ValueError(f"aucune annonce dans {source}")
-        postings, unreadable = [], 0
+        postings, readable, unreadable = [], 0, 0
         for url, lastmod in entries:
             url = html.unescape(url)
             raw = get_html_or_skip(client, url)  # retirée mais encore dans le sitemap : None
             if raw is None:
                 continue
             if job := json_ld_job_posting(raw):
+                readable += 1
                 places = named_localities(job)
                 if not places or any(keep(place) for place in places):
                     posting = {"url": url, "ld": job,
-                               "workload": page_workload(job["title"], clean_html(raw))}
+                               "workload": page_workload(job.get("title") or "", clean_html(raw))}
                     # Parfois la « description » du JSON-LD n'est que le titre : texte de la page
                     if (len(job.get("description") or "") < _SHORT
                             and (page := page_fields(raw))):
                         posting["body"] = page["body"]
                     postings.append(posting)
             elif page := page_fields(raw):
+                readable += 1
                 # Commune inconnue de geo : gardée quand même, le client n'est pas filtrable
                 # autrement et ses annonces sans balisage sont toutes en Suisse
                 postings.append({"url": url, "lastmod": lastmod, **page,
@@ -105,7 +107,7 @@ class SoliqueConnector:
             else:
                 unreadable += 1
         # Un gabarit inconnu ferait expirer en silence des offres en ligne : plutôt une erreur
-        if unreadable * 5 > len(entries):
+        if not readable or unreadable * 5 > len(entries):
             raise ValueError(f"{unreadable} annonces illisibles sur {len(entries)} dans {source}")
         return envelope(self.name, company, board, postings)
 
