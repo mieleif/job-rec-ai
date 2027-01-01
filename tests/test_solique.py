@@ -93,3 +93,14 @@ def test_parse_vraie_fixture():
     jobs = REGISTRY["solique"].parse(json.loads(FIXTURE.read_text(encoding="utf-8")))
     assert len(jobs) == 4 and all(len(j.description) > 200 for j in jobs)
     assert all("Jetzt bewerben" not in j.title and j.posted_at for j in jobs)
+
+
+def test_annonces_toutes_refusees_est_une_erreur(sleeps):
+    with pytest.raises(ValueError, match="annonces illisibles"):  # et non une collecte vide
+        crawl({}, sleeps)
+
+
+def test_une_annonce_sans_titre_n_arrete_pas_les_autres(sleeps):
+    untitled = ld("Zürich").replace('"title": "Allrounder", ', "")
+    [job] = REGISTRY["solique"].parse(crawl({"1": untitled, "2": ld("Zürich")}, sleeps))
+    assert job.title == "Allrounder"

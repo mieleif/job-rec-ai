@@ -44,6 +44,9 @@ _JOB_ID = re.compile(r"/(\d+)/?$")
 # NPA possible en fin d'URL, dans toute la Suisse ; 2000-2099 écartés ici pour ne pas
 # confondre les années des programmes diplômés. Le lieu du détail tranche ensuite.
 _SWISS_NPA = re.compile(r"-(1\d{3}|2[1-9]\d{2}|[3-9]\d{3})$")
+# « Freiburg-Polier-(mwd)-Ingenieurbau-79108 » : un code postal à cinq chiffres (Allemagne,
+# France…). Implenia et Hexagon n'écrivent le lieu que là, sans pays
+_FOREIGN_POSTAL = re.compile(r"-(\d{5})$")
 # Date.toString() de Java : « Tue Nov 03 02:00:00 CET 2026 », quel que soit le fuseau
 _JAVA_DATE = re.compile(r"^\w{3} (\w{3}) (\d{1,2}) \d{2}:\d{2}:\d{2} \S+ (\d{4})$")
 _MONTHS = {m: i for i, m in enumerate(
@@ -70,6 +73,15 @@ def _slug(url: str) -> str:
     """« …/job/Le-Grand-Saconnex-Stagiaire-graphiste-Gen%C3%A8/137/ » → « Le-Grand-Saconnex-… »"""
     path = unquote(urlsplit(url).path)
     return path.split("/job/", 1)[1].split("/", 1)[0] if "/job/" in path else ""
+
+
+def foreign_by_url(page: JobPostingPage, url: str, title: str | None) -> bool:
+    """L'URL finit-elle par un code postal étranger, quand l'annonce ne donne pas son lieu ?
+    « Freiburg … 79108 » est en Allemagne, pas dans le canton de Fribourg. Un nombre qui est
+    dans le titre (une référence) ne compte pas, ni un lieu donné en microdonnées."""
+    match = _FOREIGN_POSTAL.search(_slug(url))
+    return bool(match and match.group(1) not in (title or "")
+                and not page.prop("streetAddress") and not page.prop("addressLocality"))
 
 
 def _words(text: str) -> list[str]:
@@ -261,7 +273,7 @@ class SuccessFactorsConnector:
                 continue
             page = JobPostingPage(raw)
             title = title_of(page)  # hors microdonnées s'il vient d'og:title : on le garde à part
-            if keep(location_of(page, url, title)):
+            if keep(location_of(page, url, title)) and not foreign_by_url(page, url, title):
                 postings.append({"url": url, "lastmod": lastmod, "title": title,
                                  "html": page.markup(), "details": details_of(page),
                                  "texts": unmarked_texts(page)})

@@ -53,3 +53,11 @@ def test_rank_classe_l_offre_la_plus_proche_en_tete():
     ranked = rank(jobs, "Ingénieur data : Python, dbt, SQL")
     assert ranked[0]["title"] == "Data Engineer"
     assert ranked[0]["score"] > ranked[1]["score"] >= 0
+
+
+def test_generateur_et_index_vide():
+    docs = [["rag", "sql", "rag"], ["sql"], ["rag"]]
+    lazy, full = BM25(doc for doc in docs), BM25(docs)
+    assert lazy.scores(["rag", "absent"]).tolist() == full.scores(["rag", "absent"]).tolist()
+    assert lazy.matched_words(["rag", "sql", "absent"]).tolist() == [2, 1, 1]
+    assert BM25([]).scores(["rag"]).tolist() == []

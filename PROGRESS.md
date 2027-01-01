@@ -16,9 +16,29 @@ _Dernière mise à jour : 2027-01-01_
 | M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; **hybride BM25 + Qwen3 en production sur le VPS depuis le 01.12** (PR #26) ; pool de 92 entièrement noté : hybride `bm25+qwen3-8b · cv` 0,667 contre `bm25 · cv` 0,578 de nDCG@10, rerankers sans gain | robustesse (un seul CV), latence de l'API Infomaniak ; voir « Prochaines étapes » |
 | M8 · Production | API déployée sur le VPS, checkpoint API 3/3 lors de sa préparation | suivi et livrables restants dans ROADMAP.md |
 
-Tests du projet : 646 réussis (2027-01-01) ; Ruff valide.
+Tests du projet : 661 réussis (2027-01-01) ; Ruff valide.
 
 ## Décisions
+
+- **2027-01-01 · Revue groupée des PR 37 à 40, avant la mise en ligne.** Le catalogue passerait
+  de 5 146 offres en ligne à environ 9 400, avec 135 employeurs collectés au lieu de 74.
+  - **Mémoire de l'API : le point bloquant.** Simulation calée sur les mesures du VPS (corpus
+    fabriqué de même taille) : 9 400 offres demandaient 1 137 Mo au rechargement, pour un plafond de
+    768 Mo ; Docker aurait tué l'API. L'index BM25 tient maintenant dans deux tableaux (format
+    CSR) au lieu de deux par mot : 768 Mo au pic, 461 Mo au premier chargement, scores
+    identiques. Plafond porté à 1 Go. Écarté : vecteurs en demi-précision (75 Mo de moins, mais
+    le classement bougerait un peu).
+  - **Délai du service : 3 h → 6 h.** Une collecte tuée saute `quality`, `embed` et l'expiration
+    à 14 jours. Suite possible si c'est trop long : collecter plusieurs hôtes en parallèle.
+  - **Solique sans canton** : le repli sur le canton de l'employeur, annoncé par le connecteur,
+    n'était pas branché dans `jobs_view` (3 offres sur 17 du canton de Zurich).
+  - **`worth_fetching` écartait des sites suisses** : Reiden, Daillens, Nussbaumen (Liebherr),
+    Subingen (Losinger Marazzi), environ 35 annonces. Ajoutés à la liste à la main. Écarté : tout
+    le répertoire des localités, qui prendrait Lindau et Lienz (Allemagne, Autriche) pour suisses.
+  - **Freiburg im Breisgau** : 12 annonces d'Implenia rangées à Fribourg. Un code postal à cinq
+    chiffres en fin d'URL écarte l'annonce, si elle ne donne pas son lieu autrement.
+  - Une annonce sans titre ne fait plus échouer tout l'employeur (`jsonld`, `solique`) ; toutes
+    les annonces refusées = erreur et non collecte vide (`umantis`, `solique`).
 
 - **2027-01-01 · 41 employeurs que swissjobs.app avait et pas nous (demande de Leif).** Leur
   sitemap annonce 7 624 offres ; 748 pages tirées au hasard ont donné la liste des employeurs.
@@ -681,6 +701,9 @@ Tests du projet : 646 réussis (2027-01-01) ; Ruff valide.
 8. Finir M0 : règles perso dans `CLAUDE.md`, Milestones GitHub.
 
 ## Journal des sessions
+
+- **2027-01-01 (revue des PR 37 à 40)** : mémoire de l'API, délai de collecte et cinq défauts de
+  collecte corrigés ; étapes dans `deploy/README.md` ; rien de déployé. Ruff valide, 661 tests.
 
 - **2027-01-01 (employeurs de swissjobs.app)** : 20e connecteur (Solique), 41 employeurs, environ 2 300
   offres collectées en local ; rien de déployé. Ruff valide, 646 tests.

@@ -118,13 +118,15 @@ class UmantisConnector:
         ads = listed_ads(client, board)
         if not ads:  # une collecte vide expirerait toutes les offres de l'employeur
             raise ValueError(f"aucune annonce dans {board}")
-        postings = []
+        postings, tried, readable = [], 0, 0
         for key, ad in ads.items():
             if ad["location"] and not keep(ad["location"]):
                 continue
+            tried += 1
             page = get_html_or_skip(client, ad["url"])
             if page is None:
                 continue
+            readable += 1
             detail = read_ad(page)
             if _EMPTY in detail["html"]:
                 continue
@@ -132,6 +134,8 @@ class UmantisConnector:
             postings.append({"id": key, "url": ad["url"], "title": ad["title"],
                              "location": location, "posted": ad["posted"] or detail["posted"],
                              "html": detail["html"]})
+        if tried and not readable:  # toutes refusées : même raison que la liste vide
+            raise ValueError(f"aucune des {tried} annonces de {board} n'est lisible")
         return envelope(self.name, company, board, postings)
 
     def parse(self, payload: dict) -> list[Job]:

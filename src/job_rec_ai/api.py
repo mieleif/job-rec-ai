@@ -146,8 +146,8 @@ class Index:
             except duckdb.Error as e:  # verrouillée par la collecte : on garde l'ancien index
                 log.warning("base illisible pour l'instant (%s) : index précédent gardé", e)
                 return
-            self.jobs, self.bm25 = jobs, BM25([document(j) for j in jobs])
-            self.search_bm25 = BM25([catalog.search_document(j) for j in jobs])
+            self.jobs, self.bm25 = jobs, BM25(document(j) for j in jobs)
+            self.search_bm25 = BM25(catalog.search_document(j) for j in jobs)
             self.by_id = {j["id"]: i for i, j in enumerate(jobs)}
             # Une seule affectation : une requête servie pendant un rechargement (autre
             # thread) lit tout de la même génération, jamais un id neuf sur l'ancienne liste
