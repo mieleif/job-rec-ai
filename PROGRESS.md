@@ -10,13 +10,13 @@ _Dernière mise à jour : 2027-01-01_
 | Étape | Checkpoint | Ce qui reste |
 |---|---|---|
 | M0 · Setup | 9/9 (avec une note locale, voir « Contraintes ») | règles perso dans `CLAUDE.md`, Milestones GitHub, questions de contrôle |
-| M1 · Collecte | **8/8** (fixtures réelles pour les 15 connecteurs) | **4 825 offres actives** en production, 26 cantons, 68 employeurs (collecte du 02.12) ; 15 sources Workday en 429 ; note HTTP et questions de contrôle restantes |
+| M1 · Collecte | **8/8** (fixtures réelles pour les 19 connecteurs) | **4 825 offres actives** en production, 26 cantons, 68 employeurs (collecte du 02.12) ; 15 sources Workday en 429 ; note HTTP et questions de contrôle restantes |
 | M2 · Pipeline | 7/7 (livrable : [notebook « 5 graphiques »](notebooks/marche-emploi.ipynb)) | timer actif sur le VPS (03:17 UTC) ; note ETL/ELT, questions de contrôle |
 | M3 · Baseline | code 6/6 ; BM25 en production (`recommend`), nDCG@10 0,779 sur 38 offres notées | 3-4 CV anonymisés de plus, note « mesurer avant d'optimiser », questions de contrôle |
 | M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; **hybride BM25 + Qwen3 en production sur le VPS depuis le 01.12** (PR #26) ; pool de 92 entièrement noté : hybride `bm25+qwen3-8b · cv` 0,667 contre `bm25 · cv` 0,578 de nDCG@10, rerankers sans gain | robustesse (un seul CV), latence de l'API Infomaniak ; voir « Prochaines étapes » |
 | M8 · Production | API déployée sur le VPS, checkpoint API 3/3 lors de sa préparation | suivi et livrables restants dans ROADMAP.md |
 
-Tests du projet : 597 réussis (2027-01-01) ; Ruff valide.
+Tests du projet : 629 réussis (2027-01-01) ; Ruff valide.
 
 ## Décisions
 
@@ -33,6 +33,31 @@ Tests du projet : 597 réussis (2027-01-01) ; Ruff valide.
     et remplir `ats`/`board`.
   - Pas vérifié : la réponse du site depuis l'IP du VPS, le balisage et le
     nombre d'offres.
+
+- **2027-01-01 · Hôpitaux cantonaux : 18 ajoutés (demande de Leif).** Avant, seuls les HUG et
+  l'HFR étaient collectés. Collecte réelle depuis une session cloud : environ 1 960 offres.
+  - Connecteurs existants, une ligne de CSV chacun. **Prospective** : Zurich 219, Berne 248,
+    Lucerne 223 (dont Stans, NW), Bâle-Ville 126, Bâle-Campagne 99, Grisons 101, Schaffhouse 57
+    (le numéro de medium se lit dans le HTML du site). **SuccessFactors** : Saint-Gall 148.
+    **JSON-LD** : Soleure 150, Uri 23, Schwytz 16, Glaris 23.
+  - Connecteurs nouveaux : **umantis** (Tessin 170, Thurgovie 160, Appenzell RE 29), un ATS
+    répandu en Suisse alémanique, réutilisable pour UniNE et Generali ; **hireserve** (CHUV 70),
+    **johdi** (Jura 12), **ksb** (Baden 84).
+  - Baden : son propre site et non son Workday, qui oppose un défi anti-robot au VPS.
+  - JSON-LD : « #match=<regex> » pour rexx systems (annonces à la racine, sans préfixe commun) ;
+    « #jobs= » accepte un autre hôte. Dans ces deux cas, aucun lien trouvé = erreur.
+  - Taux d'activité : rangé hors du titre par ces hôpitaux, alors que `families.workload` ne lit
+    que le titre. On l'ajoute au titre (« Hebamme 60-100% »), y compris pour les autres
+    employeurs JSON-LD et Prospective. Écarté : une colonne de plus dans `Job`, à alimenter par
+    tous les connecteurs pour le même résultat.
+  - Umantis n'a pas de champ « lieu » fiable : sans lieu reconnu, canton de l'employeur.
+  - **Non couverts** : Aarau (robots.txt interdit jobs.ksa.ch), Obwald (aucune offre en ligne,
+    Ostendis), Neuchâtel (annonces sur jobup), Valais (site injoignable d'ici). Winterthour
+    attend le connecteur Solique. **Zoug** : ligne ajoutée, jamais vérifiée (connexion coupée
+    d'ici) ; à regarder à la première collecte du VPS.
+  - Glaris publie « xx » à la place du texte de ses annonces : titre seul, langue de la page.
+  - Pas vérifié : la collecte depuis l'IP du VPS, et sa durée (les plus longs, Tessin et
+    Saint-Gall, prennent 3 à 4 minutes chacun).
 
 - **2027-01-01 · Connecteur Avature, pour TotalEnergies (demande de Leif).** 21 offres, toutes à
   Genève (négoce, IT, stages), le même nombre que le site ; la source est la recherche
@@ -563,10 +588,10 @@ Tests du projet : 597 réussis (2027-01-01) ; Ruff valide.
 - **Sans connecteur possible pour l'instant** : UNIGE (contrôle anti-robot « Vérification de
   sécurité »), TPG (403), Edmond de Rothschild (offres suisses sans ville), OMC (lieu « CWR »),
   Ferring (pas d'offre suisse sur son board Workday), API WordPress du CERN (authentification).
-  Romandie (04.11) : Université de Neuchâtel (Umantis), RHNe et BCN (annonces sur jobup
+  Romandie (04.11) : Université de Neuchâtel (Umantis, connecteur ajouté depuis), RHNe et BCN (annonces sur jobup
   seulement), Takeda (Avature), BMS (robots.txt l'interdit), Swatch Group (site qui ne
   répond pas au robot) ; État de Neuchâtel, État du Valais, Hôpital du Valais, canton du Jura,
-  Hôpital du Jura, Syngenta, Tornos, Sonceboz : ATS non identifié (sites maison, à creuser).
+  Syngenta, Tornos, Sonceboz : ATS non identifié (sites maison, à creuser).
 - **Offres en allemand** depuis l'élargissement (Lonza, Coop Haut-Valais, État de Fribourg) :
   ~280 offres en langue « other », et des titres que les règles FR/EN ne classent pas.
   Quelques mots-clés allemands ajoutés ; le reste attend l'extraction par LLM (M5).
@@ -649,6 +674,9 @@ Tests du projet : 597 réussis (2027-01-01) ; Ruff valide.
 
 - **2027-01-01 (Rocken)** : agence ajoutée à `companies.csv`, exclue (403 Cloudflare) ; aucune
   offre collectée, pas de code modifié.
+
+- **2027-01-01 (hôpitaux cantonaux)** : 18 hôpitaux lus, 4 connecteurs (umantis, hireserve,
+  johdi, ksb) ; rien de déployé. Ruff valide, 629 tests.
 
 - **2027-01-01 (TotalEnergies)** : 15e connecteur (Avature), 21 offres collectées en local ;
   rien de déployé. Jokers de robots.txt lus par Protego. Ruff valide, 597 tests.

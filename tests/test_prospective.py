@@ -64,3 +64,13 @@ def test_prospective_parse_vraie_fixture():
     assert all(j.company == "Helvetia Baloise" and is_target(j.location)
                and j.description and "<" not in j.description for j in jobs)
     assert [j.language for j in jobs] == [p["language"] for p in payload["postings"]]
+
+
+@pytest.mark.parametrize("szas, expected", [
+    ({"sza_location.city": "Bruderholz;Liestal", "sza_location.zip": "4101;4410",
+      "sza_location.country": "Schweiz"}, "Bruderholz, CH-4101 / Liestal, CH-4410"),
+    ({"sza_location.city": "", "sza_workplace.city": "Basel", "sza_workplace.zip": "4031",
+      "sza_workplace.country": "Schweiz"}, "Basel, CH-4031"),
+    ({}, "")])
+def test_lieux_multiples_et_lieu_de_travail(szas, expected):
+    assert prospective.location_of(szas) == expected

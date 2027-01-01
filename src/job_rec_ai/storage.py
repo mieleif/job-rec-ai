@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS crawls (
 -- pour une agence : le poste est chez un client (Michael Page : « Schweiz » sans ville).
 -- La table jobs garde le canton déduit du lieu seul.
 CREATE OR REPLACE VIEW jobs_view AS
-SELECT j.* REPLACE (CASE WHEN j.source = 'jsonld'
+SELECT j.* REPLACE (CASE WHEN j.source IN ('jsonld', 'umantis')
                               AND coalesce(c.publisher_type, 'employeur') <> 'agence'
                          THEN coalesce(j.canton, c.canton)
                          ELSE j.canton END AS canton), c.sector,

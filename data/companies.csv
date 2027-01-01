@@ -52,7 +52,7 @@ Nexthink,Logiciel,VD,https://nexthink.com/careers,smartrecruiters,Nexthink,,,nex
 Swissquote,Banque,VD,https://www.swissquote.com/careers,smartrecruiters,Swissquote,,,swissquote.com
 Banque Cantonale Vaudoise,Banque,VD,https://www.bcv.ch,successfactors,https://jobs.bcv.ch,,,bcv.ch
 Vaudoise Assurances,Assurance,VD,https://www.vaudoise.ch,jsonld,https://vaudoise.softgarden.io/fr/vacancies#jobs=/job/,,,vaudoise.ch
-CHUV,Santé,VD,https://www.chuv.ch,,,,,
+CHUV,Santé,VD,https://recrutement.chuv.ch,hireserve,https://recrutement.chuv.ch#site=5352,,,chuv.ch
 EPFL,Recherche,VD,https://www.epfl.ch/about/working,successfactors,https://careers.epfl.ch,,,epfl.ch
 Université de Lausanne,Recherche,VD,https://www.unil.ch,successfactors,,,,
 Alcon,Dispositifs médicaux,GE,https://careers.alcon.com,workday,https://alcon.wd5.myworkdayjobs.com/careers_alcon,,,alcon.com
@@ -89,7 +89,7 @@ Swatch Group,Horlogerie,BE,https://www.swatchgroup.com/en/careers-swatch-group,,
 Takeda,Pharma,NE,https://jobs.takeda.com,avature,,,,
 Bristol Myers Squibb,Pharma,NE,https://careers.bms.com,,,,robots.txt interdit le site carrière,
 République et canton du Jura,Administration publique,JU,https://www.jura.ch,,,,,
-Hôpital du Jura,Santé,JU,https://www.h-ju.ch/fr/Carrieres/Emploi/Emploi.html,,,,,
+Hôpital du Jura,Santé,JU,https://www.h-ju.ch/fr/Carrieres/Emploi/Emploi.html,johdi,https://www.h-ju.ch/fr/Carrieres/Emploi/Emploi.html,,,h-ju.ch
 Tornos,Industrie,BE,https://www.tornos.com/en/jobs,,,,,
 Sonceboz,Industrie,BE,https://career.sonceboz.com,,,,,
 Hirslanden,Santé,ZH,https://www.hirslanden.ch/fr/corporate/jobs-et-carrieres.html,successfactors,https://careers.mediclinic.com/Hirslanden,,,hirslanden.ch
@@ -133,4 +133,23 @@ ABB,Industrie,ZH,https://careers.abb/global/en,phenom,https://careers.abb/global
 Kuehne+Nagel,Logistique,SZ,https://jobs.kuehne-nagel.com/global/en,phenom,https://jobs.kuehne-nagel.com/global/en,,,kuehne-nagel.com
 Swiss Re,Assurance,ZH,https://careers.swissre.com,successfactors,https://careers.swissre.com,,,swissre.com
 Clariant,Chimie,BL,https://careers.clariant.com,successfactors,https://careers.clariant.com,,,clariant.com
+Universitätsspital Zürich,Santé,ZH,https://jobs.usz.ch,prospective,https://ohws.prospective.ch/public/v1/medium/1001134,,,usz.ch
+Insel Gruppe,Santé,BE,https://jobs.inselgruppe.ch,prospective,https://ohws.prospective.ch/public/v1/medium/1000666,,,inselgruppe.ch
+LUKS Gruppe (Luzerner Kantonsspital),Santé,LU,https://jobs.luks.ch,prospective,https://ohws.prospective.ch/public/v1/medium/1003280,,,luks.ch
+Kantonsspital Uri,Santé,UR,https://stellen.ksuri.ch/,jsonld,https://stellen.ksuri.ch/#match=-j\d*\.html$,,,ksuri.ch
+Spital Schwyz,Santé,SZ,https://jobs.spital-schwyz.ch/,jsonld,https://jobs.spital-schwyz.ch/#match=-j\d*\.html$,,,spital-schwyz.ch
+Kantonsspital Obwalden,Santé,OW,https://www.ksow.ch/jobs-karriere/offene-stellen,ostendis,,,,ksow.ch
+Kantonsspital Glarus,Santé,GL,https://stellen.ksgl.ch/,jsonld,https://stellen.ksgl.ch/#match=-j\d*\.html$,,,ksgl.ch
+Zuger Kantonsspital,Santé,ZG,https://jobs.zgks.ch/,jsonld,https://jobs.zgks.ch/#match=-j\d*\.html$,,,zgks.ch
+Solothurner Spitäler,Santé,SO,https://www.solothurnerspitaeler.ch/jobs-karriere/offene-stellen/,jsonld,https://www.solothurnerspitaeler.ch/jobs-karriere/offene-stellen/#jobs=https://jobs.so-h.ch/offene-stellen/,,,solothurnerspitaeler.ch
+Universitätsspital Basel,Santé,BS,https://job.unispital-basel.ch,prospective,https://ohws.prospective.ch/public/v1/medium/1005524,,,unispital-basel.ch
+Kantonsspital Baselland,Santé,BL,https://karriere.ksbl.ch/de/offene-stellen/jobs/,prospective,https://ohws.prospective.ch/public/v1/medium/1000190,,,ksbl.ch
+Spitäler Schaffhausen,Santé,SH,https://jobs.spitaeler-sh.ch/offene-stellen/,prospective,https://ohws.prospective.ch/public/v1/medium/1008352,,,spitaeler-sh.ch
+Spitalverbund Appenzell Ausserrhoden,Santé,AR,https://recruitingapp-2859.umantis.com/Jobs/1,umantis,https://recruitingapp-2859.umantis.com/Jobs/1,,,spitalverbund.ch
+HOCH Health Ostschweiz (Kantonsspital St.Gallen),Santé,SG,https://jobs.h-och.ch/search/,successfactors,https://jobs.h-och.ch,,,h-och.ch
+Kantonsspital Graubünden,Santé,GR,https://jobs.ksgr.ch,prospective,https://ohws.prospective.ch/public/v1/medium/1000745,,,ksgr.ch
+Kantonsspital Aarau,Santé,AG,https://www.ksa.ch/de/kantonsspital-aarau/karriere-bildung/bewerben/offene-stellen,umantis,,,robots.txt interdit le site des offres (jobs.ksa.ch),ksa.ch
+Kantonsspital Baden,Santé,AG,https://www.kantonsspitalbaden.ch/jobs-karriere/jobs,ksb,https://www.kantonsspitalbaden.ch/sitemap.xml,,,kantonsspitalbaden.ch
+Spital Thurgau,Santé,TG,https://rekrutierung.stgag.ch/Jobs/All,umantis,https://rekrutierung.stgag.ch/Jobs/All,,,stgag.ch
+Ente Ospedaliero Cantonale,Santé,TI,https://www.eoc.ch/en/careers/jobs.html,umantis,https://recruitingapp-2761.umantis.com/Jobs/4?lang=ita,,,eoc.ch
 TotalEnergies,Énergie,GE,https://jobs.totalenergies.com/fr_FR/careers,avature,https://jobs.totalenergies.com/fr_FR/careers/SearchJobs/?3834=%5B41579%5D&3834_format=3639&listFilterMode=1&jobSort=schemaField_474_17_3&jobSortDirection=DESC&jobRecordsPerPage=20,,,totalenergies.com
