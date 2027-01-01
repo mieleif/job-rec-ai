@@ -14,6 +14,7 @@ from job_rec_ai.connectors.oracle import OracleConnector
 from job_rec_ai.connectors.phenom import PhenomConnector
 from job_rec_ai.connectors.prospective import ProspectiveConnector
 from job_rec_ai.connectors.smartrecruiters import SmartRecruitersConnector
+from job_rec_ai.connectors.solique import SoliqueConnector
 from job_rec_ai.connectors.successfactors import SuccessFactorsConnector
 from job_rec_ai.connectors.taleo import TaleoConnector
 from job_rec_ai.connectors.umantis import UmantisConnector
@@ -28,7 +29,8 @@ REGISTRY: dict[str, Connector] = {
                         CernConnector(), WorkableConnector(), CornerstoneConnector(),
                         ProspectiveConnector(), AcademicWorkConnector(),
                         UmantisConnector(), HireserveConnector(), JohdiConnector(),
-                        KsbConnector(), AvatureConnector())
+                        KsbConnector(), AvatureConnector(),
+                        SoliqueConnector())
 }
 
 __all__ = ["REGISTRY", "Connector"]

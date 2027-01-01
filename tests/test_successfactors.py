@@ -250,7 +250,10 @@ def test_lieu_avec_canton_tronque():
     ("Basel-Verkaufer-Base", True), ("Thun-Verkaufer-Bern", True),
     # Mediclinic : ville tronquée, NPA en fin d'URL ; une année n'est pas un NPA
     ("Hirslanden-Clinique-Cecil-Secretaire-medicale-Laus-1003", False),
-    ("Hirslanden-Klinik-Hirslanden-Pflegefachperson-Zuri-8032", False),
+    # canton tronqué ou en code, suivi du NPA (Implenia, Holcim)
+    ("Hirslanden-Klinik-Hirslanden-Pflegefachperson-Zuri-8032", True),
+    ("Rümlang-Zimmermann-EFZ-Züri-8153", True), ("Untervaz-Baumaschinenführerin-GR-7", True),
+    ("Würenlingen-Mechanikerin-AG-5303", True), ("Essen-Projektleiter-Hochbau-45134", False),
     ("Graduate-Programme-Audit-2026", False),
 ])
 def test_prefiltre_canton_tronque(slug, expected):
@@ -304,10 +307,56 @@ def test_code_postal_etranger_ne_suffit_pas(slug):
     assert not successfactors.worth_fetching(slug)
 
 
-@pytest.mark.parametrize("slug", [
-    "Hirslanden-Clinique-Cecil-Secretaire-medicale-Laus-1003",
-    "Hirslanden-Klinik-Hirslanden-Pflegefachperson-Zuri-8032",
-])
-def test_npa_seul_sur_board_suisse(slug):
+def test_npa_seul_sur_board_suisse():
+    slug = "Hirslanden-Clinique-Cecil-Secretaire-medicale-Laus-1003"
     assert not successfactors.worth_fetching(slug)
     assert successfactors.worth_fetching(slug, allow_postal=True)
+
+
+def _client(pages, sleeps, asked=None):
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if asked is not None:
+            asked.append(path)
+        return httpx.Response(200, text=pages[path]) if path in pages else httpx.Response(404)
+    return PoliteClient(transport=httpx.MockTransport(handler), sleep=sleeps.append)
+
+
+def test_flux_rss_a_la_place_du_sitemap(sleeps):
+    """Schindler, tl : le flux donne le lieu, l'étranger n'est pas téléchargé."""
+    items = "".join(f"<item><title>x</title><link>{SITE}/Dual/job/{slug}/{n}/</link>"
+                    f"<g:location>{place}</g:location></item>"
+                    for n, slug, place in [(1, "Ebikon-Monteur", "Ebikon, Luzern, CH"),
+                                           (2, "Hertford-Engineer", "Hertford, England, GB")])
+    asked = []
+    pages = {"/sitemap.xml": f'<rss version="2.0"><channel>{items}</channel></rss>',
+             "/Dual/job/Ebikon-Monteur/1/": CLASSIC.replace("Meyrin, CH", "Ebikon, CH")}
+    with _client(pages, sleeps, asked) as client:
+        payload = REGISTRY["successfactors"].fetch(SITE, "Acme", client, keep=is_target)
+    (job,) = REGISTRY["successfactors"].parse(payload)
+    assert (job.location, job.source_id) == ("Ebikon, CH", "1")
+    assert "/Dual/job/Hertford-Engineer/2/" not in asked
+
+
+def test_texte_hors_microdonnees(sleeps):
+    """ZKB : la description balisée n'est qu'un en-tête, le texte est dans le bloc voisin."""
+    page = ('<div class="joblayouttoken"><span lang="de-DE" itemprop="description">'
+            "<h1>Berater:in Bau/Immobilien - Aargau</h1></span></div>"
+            '<div class="joblayouttoken"><span lang="de-DE"><p>Deine <b>Aufgaben</b></p></span>'
+            '</div><meta property="og:title" content="Berater:in Bau/Immobilien - Aargau">')
+    path = "/job/Zürich-Beraterin-BauImmobilien-Aargau/7/"
+    from urllib.parse import quote
+    pages = {"/sitemap.xml": f"<url><loc>{SITE}{quote(path)}</loc></url>", path: page}
+    with _client(pages, sleeps) as client:
+        payload = REGISTRY["successfactors"].fetch(SITE, "ZKB", client, keep=is_target)
+    (job,) = REGISTRY["successfactors"].parse(payload)
+    assert job.location == "Zürich" and job.description.endswith("Deine Aufgaben")
+    assert "**Aufgaben**" in job.description_markdown
+
+
+def test_annonce_bien_balisee_inchangee():
+    from job_rec_ai.connectors.schema_org import JobPostingPage
+    long = "Vos missions. " * 40
+    page = (f'<div class="joblayouttoken"><span lang="fr" itemprop="description">{long}</span>'
+            '</div><div class="joblayouttoken"><span lang="fr">Autre bloc</span></div>')
+    assert successfactors.unmarked_texts(JobPostingPage(page)) == []

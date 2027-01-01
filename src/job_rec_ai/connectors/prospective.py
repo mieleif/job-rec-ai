@@ -6,11 +6,14 @@ Le site carrière est une application JavaScript qui interroge une API publique 
 Les champs « sza_* » sont structurés : ville, NPA, pays, introduction, tâches, exigences,
 domaine d'activité, taux… Le texte reste dans la langue de l'annonce (lang ne traduit que
 les libellés). L'annonce publique vit à https://ohws.prospective.ch/public/v1/jobs/<viewkey>.
-Pas de date de publication dans l'API. Le board est l'URL du « medium » (le canal de
-publication : Helvetia Suisse = 1005736). Il se lit dans le HTML du site carrière de
-l'employeur, sous la forme « careercenter/<medium> ».
+La date de publication est `start_date`, le début de la mise en ligne. Le board est l'URL du
+« medium » (le canal de publication : Helvetia Suisse = 1005736). Pour le trouver : c'est le
+numéro « careercenter/<id> » du HTML de la page d'accueil du site carrière ou de sa page
+/jobabo (pas le numéro « directlink » des annonces). Chez certains clients l'API répond 400
+(CSS, canton de Berne) : leurs annonces sont balisées en JSON-LD, le connecteur jsonld les lit.
 """
 
+from html import unescape
 from itertools import zip_longest
 
 from job_rec_ai.connectors.base import (
@@ -18,6 +21,7 @@ from job_rec_ai.connectors.base import (
     build_jobs,
     envelope,
     paginate,
+    parse_date,
     with_workload,
 )
 from job_rec_ai.geo import is_switzerland
@@ -71,7 +75,8 @@ class ProspectiveConnector:
         def to_fields(job: dict) -> dict:
             szas = job.get("szas") or {}
             return {
-                "title": with_workload(szas.get("sza_title") or job["title"],
+                # Titres parfois échappés (V-ZUG : « Umbau &amp; Retouren »)
+                "title": with_workload(unescape(szas.get("sza_title") or job["title"]),
                                        szas.get("sza_pensum.min"), szas.get("sza_pensum.max")),
                 "url": f"{JOB_PAGE}/{job['viewkey']}",
                 "location": location_of(szas),
@@ -80,6 +85,7 @@ class ProspectiveConnector:
                                                       for k in _TEXT if szas.get(k)),
                 # La langue de l'annonce (lang=fr de la requête ne traduit que les libellés)
                 "language": job.get("language"),
+                "posted_at": parse_date(job.get("start_date")),
                 "source_id": str(job["id"]),
                 "employment_type": szas.get("sza_pensum"),
                 "category": szas.get("sza_field_of_activity"),
