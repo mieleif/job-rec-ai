@@ -244,3 +244,33 @@ def test_liste_trop_longue_signalee(sleeps, caplog, monkeypatch):
     with _site(sleeps, pages) as client:
         assert len(listed_links(client, f"{SITE}/emplois")) == 2
     assert "arrêt après 2 pages" in caplog.text
+
+
+def _serve(pages, sleeps):
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        return httpx.Response(200, text=pages[url]) if url in pages else httpx.Response(404)
+    return PoliteClient(transport=httpx.MockTransport(handler), sleep=sleeps.append)
+
+
+def test_annonces_sur_un_autre_hote(sleeps):
+    """Canton de Berne : la liste et les annonces n'ont pas le même hôte."""
+    listing = "https://liste.example/center/1/?limit=1000"
+    page = ('<a href="https://offres.example/stellen/a/1">A</a>'
+            '<a href="https://ailleurs.example/stellen/b/2">B</a>')
+    with _serve({listing: page}, sleeps) as client:
+        assert listed_links(client, f"{listing}#jobs=https://offres.example/") == [
+            "https://offres.example/stellen/a/1"]
+
+
+def test_sitemap_simple_par_langue(sleeps):
+    """Teamtailor : un sitemap par langue, qui mêle annonces et autres pages."""
+    def urls(*paths):
+        return "".join(f"<url><loc>{SITE}{p}</loc></url>" for p in paths)
+    pages = {f"{SITE}/sitemap.xml": urls("/jobs", "/people/1-x", "/jobs/1-a"),
+             f"{SITE}/de/sitemap.xml": urls("/jobs/1-a", "/de/jobs/2-b")}
+    board = f"{SITE}/sitemap.xml#pages=/jobs/|/de/jobs/&more=/de/sitemap.xml"
+    with _serve(pages, sleeps) as client:
+        assert listed_links(client, board) == [f"{SITE}/jobs/1-a", f"{SITE}/de/jobs/2-b"]
+        with pytest.raises(ValueError, match="aucune annonce"):  # jamais une collecte vide
+            listed_links(client, f"{SITE}/sitemap.xml#pages=/emplois/")

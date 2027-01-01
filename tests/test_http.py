@@ -205,3 +205,17 @@ def test_robots_groupe_d_un_autre_robot():
     # « github » est dans l'adresse de contact de notre user-agent, pas dans notre nom
     rules = RobotsRules("User-agent: GitHub\nAllow: /\n\nUser-agent: *\nDisallow: /")
     assert not rules.allows("https://x.example/jobs")
+
+
+def test_robots_demande_en_texte():
+    """Solique répond 406 à « Accept: application/json » : son robots.txt serait ignoré."""
+    def handler(request):
+        if request.url.path == "/robots.txt":
+            if "text/plain" not in request.headers["accept"]:
+                return httpx.Response(406)
+            return httpx.Response(200, text="User-agent: *\nDisallow: /prive/")
+        return httpx.Response(200)
+
+    with PoliteClient(transport=httpx.MockTransport(handler), sleep=lambda s: None) as client:
+        assert not client.allowed("https://x.example/prive/1")
+        assert client.allowed("https://x.example/public/1")

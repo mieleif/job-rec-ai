@@ -10,29 +10,37 @@ _Dernière mise à jour : 2027-01-01_
 | Étape | Checkpoint | Ce qui reste |
 |---|---|---|
 | M0 · Setup | 9/9 (avec une note locale, voir « Contraintes ») | règles perso dans `CLAUDE.md`, Milestones GitHub, questions de contrôle |
-| M1 · Collecte | **8/8** (fixtures réelles pour les 19 connecteurs) | **4 825 offres actives** en production, 26 cantons, 68 employeurs (collecte du 02.12) ; 15 sources Workday en 429 ; note HTTP et questions de contrôle restantes |
+| M1 · Collecte | **8/8** (fixtures réelles pour les 20 connecteurs) | **4 825 offres actives** en production, 26 cantons, 68 employeurs (collecte du 02.12) ; 15 sources Workday en 429 ; note HTTP et questions de contrôle restantes |
 | M2 · Pipeline | 7/7 (livrable : [notebook « 5 graphiques »](notebooks/marche-emploi.ipynb)) | timer actif sur le VPS (03:17 UTC) ; note ETL/ELT, questions de contrôle |
 | M3 · Baseline | code 6/6 ; BM25 en production (`recommend`), nDCG@10 0,779 sur 38 offres notées | 3-4 CV anonymisés de plus, note « mesurer avant d'optimiser », questions de contrôle |
 | M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; **hybride BM25 + Qwen3 en production sur le VPS depuis le 01.12** (PR #26) ; pool de 92 entièrement noté : hybride `bm25+qwen3-8b · cv` 0,667 contre `bm25 · cv` 0,578 de nDCG@10, rerankers sans gain | robustesse (un seul CV), latence de l'API Infomaniak ; voir « Prochaines étapes » |
 | M8 · Production | API déployée sur le VPS, checkpoint API 3/3 lors de sa préparation | suivi et livrables restants dans ROADMAP.md |
 
-Tests du projet : 629 réussis (2027-01-01) ; Ruff valide.
+Tests du projet : 646 réussis (2027-01-01) ; Ruff valide.
 
 ## Décisions
 
-- **2027-01-01 · Rocken : agence référencée mais pas collectée.** Demande de Leif, à partir d'une
-  annonce de rocken.jobs. Le pare-feu Cloudflare du site répond 403 (« Sorry, you have been
-  blocked ») à notre user-agent sur l'annonce et sur les adresses usuelles de sitemap ; seul
-  robots.txt répond. Ce n'est pas un défi « Just a moment » mais un refus : même règle que
-  pour UBS ou Robert Walters, on ne se déguise pas.
-  - Son robots.txt autorise l'indexation (`search=yes`) mais pose `use=reference` et
-    `ai-train=no`. L'usage que DoxAI fait du texte complet (embeddings, analyse par IA)
-    serait donc à faire confirmer, même si le blocage tombait.
-  - Écarté : passer par jobs.ch ou jobscout24, où Rocken a une page entreprise (jobboards).
-  - Voie durable : un flux ou une autorisation donnés par Rocken. Ensuite, vider `blocked`
-    et remplir `ats`/`board`.
-  - Pas vérifié : la réponse du site depuis l'IP du VPS, le balisage et le
-    nombre d'offres.
+- **2027-01-01 · 41 employeurs que swissjobs.app avait et pas nous (demande de Leif).** Leur
+  sitemap annonce 7 624 offres ; 748 pages tirées au hasard ont donné la liste des employeurs.
+  Rien n'est copié de chez eux : chaque employeur est collecté sur son propre site carrière.
+  Essai en local : environ 2 300 offres en Suisse, 26 cantons (canton de Berne 166, Stadler 158, Manor 141,
+  canton de Zurich 132, Tertianum 126, Schindler 115…). Manor, ISS et Implenia étaient déjà dans
+  le CSV, sans source utilisable.
+  - **Connecteur Solique** (canton de Zurich, ISS, Manor, Vebego, Kantonsspital Winterthur) :
+    JSON-LD s'il y en a, sinon le gabarit HTML. Trois gabarits vus chez un seul client : plus
+    d'une page illisible sur cinq = erreur, car une collecte partielle expirerait des offres.
+  - **Prospective** : l'identifiant utile est celui de `careercenter/<id>`. L'API refuse (400)
+    certains clients (CSS, SWICA, canton de Berne, Uni St-Gall) : leur liste HTML est lue par
+    `jsonld`. Les offres Prospective ont maintenant une date (`start_date`), Helvetia comprise.
+  - **SuccessFactors** : flux RSS à la place du sitemap (Schindler, tl), filtre de lieu avant de
+    télécharger, texte hors microdata (Tertianum).
+  - **robots.txt** demandé en texte : Solique répond 406 à notre en-tête JSON, ce qui était lu
+    comme « tout est permis ».
+  - Écartés : employeurs Workday (bloqués depuis le VPS : Swisscom, Vontobel, Sunrise…), Novartis
+    (protection anti-robot, non contournée), Georg Fischer (aucune offre sur son Solique), Fust
+    (déjà dans le flux Coop), ZFV et canton de Bâle-Ville (sites non vérifiés), ETH Zurich,
+    Deloitte, Audemars Piguet et Läderach (à étudier).
+  - Pas vérifié : la collecte depuis l'IP du VPS.
 
 - **2027-01-01 · Hôpitaux cantonaux : 18 ajoutés (demande de Leif).** Avant, seuls les HUG et
   l'HFR étaient collectés. Collecte réelle depuis une session cloud : environ 1 960 offres.
@@ -52,8 +60,8 @@ Tests du projet : 629 réussis (2027-01-01) ; Ruff valide.
     tous les connecteurs pour le même résultat.
   - Umantis n'a pas de champ « lieu » fiable : sans lieu reconnu, canton de l'employeur.
   - **Non couverts** : Aarau (robots.txt interdit jobs.ksa.ch), Obwald (aucune offre en ligne,
-    Ostendis), Neuchâtel (annonces sur jobup), Valais (site injoignable d'ici). Winterthour
-    attend le connecteur Solique. **Zoug** : ligne ajoutée, jamais vérifiée (connexion coupée
+    Ostendis), Neuchâtel (annonces sur jobup), Valais (site injoignable d'ici). Winterthour :
+    ajouté ensuite avec le connecteur Solique (82 offres, 6 min de collecte, serveur lent). **Zoug** : ligne ajoutée, jamais vérifiée (connexion coupée
     d'ici) ; à regarder à la première collecte du VPS.
   - Glaris publie « xx » à la place du texte de ses annonces : titre seul, langue de la page.
   - Pas vérifié : la collecte depuis l'IP du VPS, et sa durée (les plus longs, Tessin et
@@ -74,6 +82,20 @@ Tests du projet : 629 réussis (2027-01-01) ; Ruff valide.
     Peut débloquer un employeur refusé à tort (Specitec ?), à voir à la prochaine collecte.
     Limite connue, inchangée : un `Disallow` à joker qu'urllib ne voit pas n'est pas respecté.
   - Pas vérifié : la collecte depuis l'IP du VPS.
+
+- **2027-01-01 · Rocken : agence référencée mais pas collectée.** Demande de Leif, à partir d'une
+  annonce de rocken.jobs. Le pare-feu Cloudflare du site répond 403 (« Sorry, you have been
+  blocked ») à notre user-agent sur l'annonce et sur les adresses usuelles de sitemap ; seul
+  robots.txt répond. Ce n'est pas un défi « Just a moment » mais un refus : même règle que
+  pour UBS ou Robert Walters, on ne se déguise pas.
+  - Son robots.txt autorise l'indexation (`search=yes`) mais pose `use=reference` et
+    `ai-train=no`. L'usage que DoxAI fait du texte complet (embeddings, analyse par IA)
+    serait donc à faire confirmer, même si le blocage tombait.
+  - Écarté : passer par jobs.ch ou jobscout24, où Rocken a une page entreprise (jobboards).
+  - Voie durable : un flux ou une autorisation donnés par Rocken. Ensuite, vider `blocked`
+    et remplir `ats`/`board`.
+  - Pas vérifié : la réponse du site depuis l'IP du VPS, le balisage et le
+    nombre d'offres.
 
 - **2026-12-22 · Recherche : le titre avant le score BM25.** BM25 additionne les mots : pour
   « data engineer », une annonce qui répète « engineer » passait devant l'offre titrée « Data
@@ -637,7 +659,9 @@ Tests du projet : 629 réussis (2027-01-01) ; Ruff valide.
   durée, mémoire et qualité sur le VPS (le premier essai local non corrigé dépassait 3 h) ;
   les anciens chiffres romands et nDCG@10 ne valent pas mesure du corpus national.
   Après déploiement, `job-rec-ai rederive` applique la nouvelle géographie aux offres en base.
-- Coop (52,5 % du corpus) : les offres n'ont que leur titre. Récupérer la description dans
+- Coop : le médium Prospective 1000103 donne les mêmes offres (2 542) avec leur texte, en 13
+  requêtes. À décider avec Leif : les adresses et identifiants de ces offres changeraient.
+- Coop (52,5 % du corpus) : les offres n'ont que leur titre. Ou récupérer la description dans
   le connecteur SuccessFactors, sinon BM25 et embeddings n'ont rien à comparer (la langue,
   elle, vient désormais de l'attribut `lang` de l'annonce).
 - Langue des annonces : après déploiement de l'image, `backfill-language` (voir
@@ -672,14 +696,17 @@ Tests du projet : 629 réussis (2027-01-01) ; Ruff valide.
 
 ## Journal des sessions
 
-- **2027-01-01 (Rocken)** : agence ajoutée à `companies.csv`, exclue (403 Cloudflare) ; aucune
-  offre collectée, pas de code modifié.
+- **2027-01-01 (employeurs de swissjobs.app)** : 20e connecteur (Solique), 41 employeurs, environ 2 300
+  offres collectées en local ; rien de déployé. Ruff valide, 646 tests.
 
 - **2027-01-01 (hôpitaux cantonaux)** : 18 hôpitaux lus, 4 connecteurs (umantis, hireserve,
   johdi, ksb) ; rien de déployé. Ruff valide, 629 tests.
 
 - **2027-01-01 (TotalEnergies)** : 15e connecteur (Avature), 21 offres collectées en local ;
   rien de déployé. Jokers de robots.txt lus par Protego. Ruff valide, 597 tests.
+
+- **2027-01-01 (Rocken)** : agence ajoutée à `companies.csv`, exclue (403 Cloudflare) ; aucune
+  offre collectée, pas de code modifié.
 
 - **2026-12-11 (Randstad, Michael Page)** : connecteur `jsonld` étendu, 629 offres collectées
   en local ; rien de déployé. Canton de repli retiré aux agences. Ruff valide, 572 tests.
