@@ -26,15 +26,19 @@ job-rec-ai tourne sur le même VPS que DoxAI, en conteneurs, à côté de la pil
   [docs/integration-doxai.md](../docs/integration-doxai.md). Joignable seulement depuis le réseau
   Docker de DoxAI, sous le nom `job-rec-ai`.
 - **Collecte** : le même conteneur, commande `crawl`, lancée chaque nuit par un timer systemd.
-  L'horloge du VPS est en UTC : 03:17 UTC = 04:17 en hiver, 05:17 en été (heure suisse). Une
-  collecte romande durait **environ 75 minutes** au premier déploiement (Coop seul : 10 à 15 min, à cause des pauses entre
-  requêtes). Le journal reste muet jusqu'au résumé final : `journalctl -f` n'est pas bloqué.
+  L'horloge du VPS est en UTC : 03:17 UTC = 04:17 en hiver, 05:17 en été (heure suisse). Avec
+  135 employeurs, elle dure **environ 3 h 15** (01.01.2027 ; 75 min pour la Romandie seule au
+  premier déploiement), surtout à cause des pauses entre requêtes. Pendant ce temps, systemd
+  donne au service l'état `activating`, jamais `active` (`Type=oneshot`) : `systemctl is-active
+  --quiet` répond donc « non » alors qu'une collecte tourne. Le journal reste muet jusqu'au
+  résumé final : `journalctl -f` n'est pas bloqué.
 - **Rechargement** : l'API ne relit pas la base d'elle-même. Elle la relit à la requête suivante
   (`/recommend` ou `/status`) si le fichier a changé, au plus une fois toutes les 5 minutes.
   Pendant la collecte, la base est verrouillée en écriture et l'API sert l'index de la veille.
-- **Mémoire** (mesurée au premier déploiement, 1 706 offres) : API 157 Mo (plafond 384 Mo),
-  collecte ≈ 125 Mo au pic (plafond 768 Mo) ; il est resté ≥ 1,4 Go libres sur les 4 Go partagés
-  avec la production DoxAI. Volume de données : 11 Mo.
+- **Mémoire** (mesurée le 01.01.2027, 9 640 offres) : API 782 Mo au pic, au rechargement de
+  l'index, puis environ 500 Mo (plafond 1 Go) ; collecte 415 Mo au pic (plafond 768 Mo) ; il est
+  resté au moins 926 Mo disponibles sur les 4 Go partagés avec la production DoxAI. Volume de
+  données : 438 Mo.
 
 ## Installation (une fois, en SSH)
 
@@ -121,7 +125,9 @@ docker compose logs --tail 50 api                     # requêtes servies (jamai
 docker compose pull && docker compose up -d api       # mettre à jour (JOB_REC_TAG dans .env)
 ```
 
-Données à sauvegarder : le volume `job-rec-ai_data` (`jobs.duckdb` et `raw/`). La base se
+Données à sauvegarder : le volume `job-rec-ai_data` (`jobs.duckdb`, `raw/` et `embeddings/`).
+Depuis le 01.01.2027, la sauvegarde de nuit du VPS les copie, avec `/opt/job-rec-ai`. Elle passe
+à 02:30 UTC, avant la collecte : `jobs.duckdb` n'est pas copiée si une collecte tourne. La base se
 reconstruit à partir de `raw/` (`docker compose --profile crawl run --rm crawl job-rec-ai replay`).
 
 ## Mise à jour du 07.11.2026 : routes `/jobs` et annonces en Markdown
@@ -234,7 +240,7 @@ L'API et le prochain conteneur de collecte doivent utiliser cette même version.
   cd /opt/job-rec-ai
   sudo systemctl stop job-rec-ai-crawl.timer
   trap 'sudo systemctl start job-rec-ai-crawl.timer' EXIT
-  if systemctl is-active --quiet job-rec-ai-crawl; then
+  if [ "$(systemctl is-active job-rec-ai-crawl)" = activating ]; then
     echo 'Une collecte tourne encore : attendre sa fin, puis relancer.'
     exit 1
   fi
@@ -363,6 +369,16 @@ réécrit qu'à sa prochaine collecte, avec l'ancienne règle).
 
 ## Mise à jour du 01.01.2027 : 61 employeurs de plus
 
+**Faite le 01.01.2027**, image `6a765b3`. Première collecte : 3 h 17 au total (3 h 13 de collecte,
+le reste pour `quality` et `embed`), donc au-delà de l'ancien délai de 3 h. 115 employeurs
+réussis, 20 en erreur, 57 ignorés (sans connecteur). **9 640 offres servies** au lieu de 5 146,
+toutes avec leur vecteur ; 0,24 CHF d'embeddings. Les sources à surveiller sont passées :
+Zuger Kantonsspital 21 offres, Kantonsspital Baden 84, TotalEnergies 21, Coop 2 419. Erreurs :
+18 employeurs Workday (429, défi anti-robot), Hirslanden (aucune annonce dans le sitemap) et
+Specitec (interdit par `robots.txt`). L'API n'a ni redémarré ni manqué de mémoire.
+
+La procédure, pour mémoire ou pour la refaire :
+
 Le catalogue passe d'environ 5 100 à 9 400 offres (135 employeurs collectés au lieu de 74).
 **Deux fichiers changent en plus de l'image** : `docker-compose.yml` (plafond de l'API : 1 Go)
 et `job-rec-ai-crawl.service` (délai : 6 h). Ne pas déployer l'image `5f472a5` ni une plus
@@ -373,34 +389,35 @@ ancienne du 01.01 : l'API y dépasserait son plafond de mémoire (1 137 Mo simul
   set -e
   cd /opt/job-rec-ai
   free -m                                     # il faut au moins ~800 Mo « available »
-  grep '^JOB_REC_TAG=' .env                   # noter l'ancien tag (retour arrière)
+  grep 'JOB_REC_TAG=' .env                    # noter l'ancien tag (retour arrière)
   sudo systemctl stop job-rec-ai-crawl.timer
   trap 'sudo systemctl start job-rec-ai-crawl.timer' EXIT
-  if systemctl is-active --quiet job-rec-ai-crawl; then
+  if [ "$(systemctl is-active job-rec-ai-crawl)" = activating ]; then
     echo 'Une collecte tourne encore : attendre sa fin, puis relancer.'; exit 1
   fi
   cp docker-compose.yml docker-compose.yml.avant
   for f in docker-compose.yml job-rec-ai-crawl.service; do
     curl -fsSLO "https://raw.githubusercontent.com/mieleif/job-rec-ai/main/deploy/$f"; done
   sudo cp job-rec-ai-crawl.service /etc/systemd/system/ && sudo systemctl daemon-reload
-  sed -i 's/^JOB_REC_TAG=.*/JOB_REC_TAG=<sha>/' .env
+  # « #\? » : la ligne peut être commentée (c'était le cas) ; sans cela, rien ne changerait
+  sed -i 's/^#\?JOB_REC_TAG=.*/JOB_REC_TAG=<sha>/' .env
+  grep '^JOB_REC_TAG=' .env                   # le nouveau tag ; vide = s'arrêter là
   docker compose pull api && docker compose up -d api
   sleep 15; docker exec cv-app wget -qO- http://job-rec-ai:8000/health
   sudo systemctl start --no-block job-rec-ai-crawl    # ou attendre 03:17 UTC
 )
 ```
 
-Après la collecte (durée à noter : elle n'a jamais été mesurée avec ces employeurs) :
+Après la collecte (environ 3 h 15) :
 
 ```bash
 journalctl -u job-rec-ai-crawl -n 200         # bilan : Zoug et Baden en particulier
-docker stats --no-stream job-rec-ai           # mémoire de l'API après rechargement (~600 Mo)
+docker stats --no-stream job-rec-ai           # mémoire de l'API après rechargement (~500 Mo)
 docker inspect -f '{{.State.OOMKilled}} {{.RestartCount}}' job-rec-ai    # « false 0 »
 ```
 
-Zoug n'a jamais été lu et Baden évite son Workday, bloqué depuis le VPS : une erreur sur l'un
-d'eux n'arrête pas les autres. Entre la fin de la collecte et celle de `embed`, `/recommend` sert
-BM25 seul (moins de 90 % des offres ont un vecteur) ; c'est attendu.
+Une erreur sur un employeur n'arrête pas les autres. Entre la fin de la collecte et celle de
+`embed`, `/recommend` sert BM25 seul (moins de 90 % des offres ont un vecteur) ; c'est attendu.
 
 Retour arrière : remettre l'ancien tag et `docker-compose.yml.avant`, puis
 `docker compose up -d api`. **Si la nouvelle collecte a déjà tourné**, l'ancienne image
