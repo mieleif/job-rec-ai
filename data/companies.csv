@@ -98,7 +98,7 @@ La Mobilière,Assurance,BE,https://www.mobiliere.ch/a-propos/carriere,successfac
 HP,Technologies de l'information,ZH,https://jobs.hp.com,workday,https://hp.wd5.myworkdayjobs.com/ExternalCareerSite,,,hp.com
 Hewlett Packard Enterprise,Technologies de l'information,GE,https://careers.hpe.com,workday,https://hpe.wd5.myworkdayjobs.com/Jobsathpe,,,hpe.com
 Migros Genève,Commerce de détail,GE,https://jobs.migros.ch/fr,,,,,
-Manor,Commerce de détail,BS,https://careers.manor.ch,successfactors,,,robots.txt interdit le site SuccessFactors d'ancienne génération,
+Manor,Commerce de détail,BS,https://careers.manor.ch,solique,https://live.solique.ch/manor,,,manor.ch
 Lidl Suisse,Commerce de détail,TG,https://team.lidl.ch/fr/offres-d-emploi,successfactors,,,robots.txt interdit le site SuccessFactors d'ancienne génération,
 Aldi Suisse,Commerce de détail,AG,https://www.jobs.aldi.ch/fr,successfactors,,,robots.txt interdit le site SuccessFactors d'ancienne génération,
 Fnac Suisse,Commerce de détail,GE,https://www.fnac.ch,,,,le site refuse notre robot (403),
@@ -108,11 +108,11 @@ Infomaniak,Technologies de l'information,GE,https://www.infomaniak.com/fr/a-prop
 UBS,Banque,ZH,https://jobs.ubs.com,,,,le site refuse notre robot (403),
 HSBC Private Bank,Banque,GE,https://mycareer.hsbc.com,avature,,,,
 BNP Paribas (Suisse),Banque,GE,https://group.bnpparibas/emploi-carriere,,,,le site refuse notre robot (403),
-ISS Facility Services,Services,ZH,https://www.ch.issworld.com/fr-ch/carriere/offres-demploi,,,,,
+ISS Facility Services,Services,ZH,https://www.ch.issworld.com/fr-ch/carriere/offres-demploi,solique,https://live.solique.ch/iss,,,issworld.com
 Swissport,Transport & logistique,ZH,https://careers.swissport.com,icims,,,,
 La Tour Medical Group,Santé,GE,https://www.la-tour.ch,,,,le site refuse notre robot (403),
 Protectas,Sécurité,VD,https://www.protectas.com/switzerland/stellenangebote/,,,,,
-Implenia,Construction,ZH,https://implenia.com/fr/carriere,successfactors,,,robots.txt interdit le site SuccessFactors d'ancienne génération,
+Implenia,Construction,ZH,https://jobs.implenia.com,successfactors,https://jobs.implenia.com,,,implenia.com
 GF Machining Solutions,Industrie,GE,https://www.gfms.com,,,,,
 Groupe Mutuel,Assurance,VS,https://job.groupemutuel.ch/fr/,cornerstone,https://groupemutuel.csod.com/ux/ats/careersite/4/home,,,groupemutuel.ch
 Generali Suisse,Assurance,VD,https://www.generali.ch/fr/carriere,umantis,,,,
@@ -152,3 +152,41 @@ Kantonsspital Baden,Santé,AG,https://www.kantonsspitalbaden.ch/jobs-karriere/jo
 Spital Thurgau,Santé,TG,https://rekrutierung.stgag.ch/Jobs/All,umantis,https://rekrutierung.stgag.ch/Jobs/All,,,stgag.ch
 Ente Ospedaliero Cantonale,Santé,TI,https://www.eoc.ch/en/careers/jobs.html,umantis,https://recruitingapp-2761.umantis.com/Jobs/4?lang=ita,,,eoc.ch
 TotalEnergies,Énergie,GE,https://jobs.totalenergies.com/fr_FR/careers,avature,https://jobs.totalenergies.com/fr_FR/careers/SearchJobs/?3834=%5B41579%5D&3834_format=3639&listFilterMode=1&jobSort=schemaField_474_17_3&jobSortDirection=DESC&jobRecordsPerPage=20,,,totalenergies.com
+Canton de Berne,Administration publique,BE,https://www.jobs.sites.be.ch,jsonld,https://ohws.prospective.ch/public/v1/careercenter/1001760/?lang=de&limit=1000#jobs=https://www.jobs.apps.be.ch/,,,be.ch
+Canton de Zurich,Administration publique,ZH,https://www.zh.ch/de/arbeiten-beim-kanton.html,solique,https://live.solique.ch/ktzh,,,zh.ch
+Canton de Bâle-Campagne,Administration publique,BL,https://www.bl.ch/jobs,prospective,https://ohws.prospective.ch/public/v1/medium/1571,,,bl.ch
+Ville de Lucerne,Administration publique,LU,https://job.stadtluzern.ch,prospective,https://ohws.prospective.ch/public/v1/medium/1005002,,,stadtluzern.ch
+Université de Berne,Recherche,BE,https://karriere.unibe.ch,prospective,https://ohws.prospective.ch/public/v1/medium/1001892,,,unibe.ch
+Université de Saint-Gall,Recherche,SG,https://jobs.unisg.ch,jsonld,https://ohws.prospective.ch/public/v1/careercenter/1000674/?lang=de&limit=1000#jobs=https://jobs.unisg.ch/offene-stellen/|https://jobs.unisg.ch/job-vacancies/,,,unisg.ch
+Swiss Life,Assurance,ZH,https://jobs.swisslife.ch,prospective,https://ohws.prospective.ch/public/v1/medium/1005584,,,swisslife.ch
+CSS,Assurance,LU,https://jobs.css.ch,jsonld,https://jobs.css.ch/?lang=de&limit=1000#jobs=/offene-stellen/,,,css.ch
+SWICA,Assurance,ZH,https://jobs.swica.ch,jsonld,https://jobs.swica.ch/?lang=de&limit=1000#jobs=/offene-stellen/,,,swica.ch
+Concordia,Assurance,LU,https://jobs.concordia.ch,prospective,https://ohws.prospective.ch/public/v1/medium/1000725,,,concordia.ch
+EFG International,Banque,ZH,https://www.efginternational.com/careers.html,oracle,https://fa-eqai-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1,,,efginternational.com
+Allianz Suisse,Assurance,ZH,https://careers.allianz.com/global/en,phenom,https://careers.allianz.com/global/en,,,allianz.ch
+Zürcher Kantonalbank,Banque,ZH,https://jobs.zkb.ch,successfactors,https://jobs.zkb.ch,,,zkb.ch
+Stadler,Industrie,TG,https://jobs.stadlerrail.ch,prospective,https://ohws.prospective.ch/public/v1/medium/1000470,,,stadlerrail.com
+Bühler,Industrie,SG,https://jobs.buhlergroup.com,prospective,https://ohws.prospective.ch/public/v1/medium/1008005,,,buhlergroup.com
+V-ZUG,Industrie,ZG,https://jobs.vzug.com,prospective,https://ohws.prospective.ch/public/v1/medium/1002845,,,vzug.com
+Schindler,Industrie,LU,https://job.schindler.com,successfactors,https://job.schindler.com,,,schindler.com
+VAT,Industrie,SG,https://careers.vatvalve.com,successfactors,https://careers.vatvalve.com,,,vatgroup.com
+Huber+Suhner,Industrie,AR,https://careers.hubersuhner.com,successfactors,https://careers.hubersuhner.com,,,hubersuhner.com
+Liebherr,Industrie,FR,https://careers.liebherr.com,successfactors,https://careers.liebherr.com,,,liebherr.com
+Hexagon,Industrie,AG,https://careers.hexagon.com,successfactors,https://careers.hexagon.com,,,hexagon.com
+Beyond Gravity,Aérospatial,ZH,https://careers.beyondgravity.com,successfactors,https://careers.beyondgravity.com,,,beyondgravity.com
+Axpo,Énergie,AG,https://careers.axpo.com,jsonld,https://careers.axpo.com/sitemap.xml#pages=/jobs/|/de/jobs/|/fr/jobs/|/de-inf/jobs/&more=/de/sitemap.xml|/fr/sitemap.xml|/de-inf/sitemap.xml,,,axpo.com
+Swissgrid,Énergie,AG,https://jobs.swissgrid.ch,successfactors,https://jobs.swissgrid.ch,,,swissgrid.ch
+Holcim,Construction,ZG,https://careers.holcimgroup.com,successfactors,https://careers.holcimgroup.com,,,holcim.com
+Losinger Marazzi,Construction,BE,https://careers.bouygues-construction.com,successfactors,https://careers.bouygues-construction.com,,,losinger-marazzi.ch
+CSD Ingénieurs,Ingénierie,BE,https://jobs.csd.ch,jsonld,https://jobs.csd.ch/sitemap.xml#pages=/jobs/|/de/jobs/|/fr/jobs/&more=/de/sitemap.xml|/fr/sitemap.xml,,,csd.ch
+Bachem,Pharma,BL,https://careers.bachem.com,successfactors,https://careers.bachem.com,,,bachem.com
+OM Pharma,Pharma,GE,https://careers.ompharma.com,successfactors,https://careers.ompharma.com,,,ompharma.com
+ZURZACH Care,Santé,AG,https://karriere.zurzachcare.ch,successfactors,https://karriere.zurzachcare.ch,,,zurzachcare.ch
+Tertianum,Santé,ZH,https://jobs.tertianum.ch,successfactors,https://jobs.tertianum.ch,,,tertianum.ch
+Transports publics de la région lausannoise (tl),Transport & logistique,VD,https://carrieres.t-l.ch,successfactors,https://carrieres.t-l.ch,,,t-l.ch
+Breitling,Horlogerie,SO,https://careers.breitling.com,successfactors,https://careers.breitling.com,,,breitling.com
+Feldschlösschen,Agroalimentaire,AG,https://careers.carlsberg.com/Feldschlosschen,successfactors,https://careers.carlsberg.com/Feldschlosschen,,,feldschloesschen.ch
+Orior,Agroalimentaire,ZH,https://careers.orior.ch,successfactors,https://careers.orior.ch,,,orior.ch
+Vebego,Services,ZH,https://recruiting.vebego.ch,solique,https://live.solique.ch/vebego,,,vebego.ch
+Merck,Pharma,VD,https://careers.emdgroup.com/us/en,phenom,https://careers.emdgroup.com/us/en,,,merckgroup.com
+Kantonsspital Winterthur,Santé,ZH,https://www.ksw.ch/jobs-karriere/jobs/offene-stellen/,solique,https://live.solique.ch/KSW/de/internet/,,,ksw.ch

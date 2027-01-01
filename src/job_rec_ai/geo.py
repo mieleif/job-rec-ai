@@ -108,7 +108,7 @@ _PLACES.update({
     "GL": ["glarus", "glaris", "nafels", "netstal", "mollis"],
     "SH": ["schaffhausen", "schaffhouse", "neuhausen", "neuhausen am rheinfall"],
     "TG": ["thurgau", "thurgovie", "frauenfeld", "kreuzlingen", "weinfelden", "arbon"],
-    "SG": ["st. gallen", "st gallen", "sankt gallen", "saint-gall", "rapperswil-jona",
+    "SG": ["st. gallen", "st gallen", "st.gallen", "sankt gallen", "saint-gall", "rapperswil-jona",
            "rorschach", "buchs sg", "uzwil", "wil", "wil sg", "gossau sg"],
     "AR": ["appenzell ausserrhoden", "appenzell rhodes-exterieures", "herisau", "teufen"],
     "AI": ["appenzell innerrhoden", "appenzell rhodes-interieures", "appenzell"],

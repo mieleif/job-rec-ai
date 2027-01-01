@@ -96,7 +96,10 @@ class PoliteClient:
         origin = f"{parts.scheme}://{parts.netloc}"
         if origin not in self._robots:
             rules = ""  # pas de robots.txt (404) : la convention est que tout est permis
-            response = self._send("GET", f"{origin}/robots.txt", check_robots=False)
+            # robots.txt est du texte : demandé en JSON (l'en-tête par défaut), Solique répond
+            # 406, qu'on prendrait pour « pas de robots.txt, tout est permis »
+            response = self._send("GET", f"{origin}/robots.txt", check_robots=False,
+                                  headers={"Accept": "text/plain, */*"})
             if response.status_code >= 500:
                 # Serveur en panne : dans le doute, on s'abstient (RFC 9309)
                 rules = "User-agent: *\nDisallow: /"
