@@ -704,8 +704,6 @@ Tests du projet : 663 réussis (2027-01-01) ; Ruff valide.
   01.01.2027 ; site réellement vide ou connecteur cassé ?
 - Les anciens chiffres de nDCG@10 ne valent pas mesure du corpus national.
 - Coop : environ une offre sur cinq n'a encore que son titre (absente de Prospective).
-- Langue des annonces : après déploiement de l'image, `backfill-language` (voir
-  `deploy/README.md`), sinon la collecte suivante corrige les offres actives d'elle-même.
 
 1. Familles de métiers : 667 offres sur 1 884 dans « Autre » (Coop, Lonza, État de
    Fribourg) : enrichir `families.py` (allemand surtout) ou attendre l'extraction par LLM (M5).
@@ -715,13 +713,8 @@ Tests du projet : 663 réussis (2027-01-01) ; Ruff valide.
    avec l'employeur, client anonyme) pour la recommandation (M6).
 4. Mesurer la couverture par employeur contre un agrégateur (expérience reportée par Leif) ;
    pistes restantes : État de Vaud, CHUV, Ville de Genève, Migros Genève/Vaud, HCR.
-5. DoxAI : voir la page « Offres recommandées » sur le staging (label `staging` sur
-   mieleif/cv-app-web#129, à poser par Leif), puis décider du passage en prod
-   ([deploy/README.md](deploy/README.md), « Brancher DoxAI »). Routes `/jobs` : déployer
-   l'image (deploy/README.md, « Mise à jour du 07.11.2026 ») puis `backfill-markdown`, sur
-   accord du propriétaire du VPS ; relire quelques annonces réelles en Markdown (Coop,
-   SuccessFactors) une fois en ligne. Logos : déployer l'image (deploy/README.md, « Mise à
-   jour du 07.11.2026 (2) »), puis `resolve-domains` ; regarder quelques logos dans DoxAI.
+5. DoxAI : les offres recommandées, les routes `/jobs` et les logos sont en production. Relire
+   quelques annonces réelles en Markdown (Coop, SuccessFactors) et regarder quelques logos.
 6. Interpréter ensemble la première sortie de `uv run job-rec-ai quality` (elle est dans
    `journalctl -u job-rec-ai-crawl` sur le VPS) ; journaliser la collecte source par source
    au fil de l'eau (aujourd'hui : rien pendant 75 min, puis le résumé).
