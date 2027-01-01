@@ -31,8 +31,8 @@ Tests du projet : 572 réussis (2026-12-11) ; Ruff valide.
   - Écarté : passer par jobs.ch ou jobscout24, où Rocken a une page entreprise (jobboards).
   - Voie durable : un flux ou une autorisation donnés par Rocken. Ensuite, vider `blocked`
     et remplir `ats`/`board`.
-  - Pas vérifié : la réponse du site depuis l'IP du VPS, le balisage, le nombre
-    d'offres et le canton du siège (laissé vide).
+  - Pas vérifié : la réponse du site depuis l'IP du VPS, le balisage et le
+    nombre d'offres.
 
 - **2026-12-22 · Recherche : le titre avant le score BM25.** BM25 additionne les mots : pour
   « data engineer », une annonce qui répète « engineer » passait devant l'offre titrée « Data
