@@ -89,13 +89,13 @@ def text_rows(flight: str) -> dict[str, str]:
     return rows
 
 
-def _resolve(value, texts: dict[str, str]):
+def resolve(value, texts: dict[str, str]):
     """Remplace « $56 » par le texte qu'il désigne, dans toute la structure. React double le
     « $ » d'un vrai texte qui commence ainsi ; une référence inconnue vaut une absence."""
     if isinstance(value, dict):
-        return {k: _resolve(v, texts) for k, v in value.items()}
+        return {k: resolve(v, texts) for k, v in value.items()}
     if isinstance(value, list):
-        return [_resolve(v, texts) for v in value]
+        return [resolve(v, texts) for v in value]
     if isinstance(value, str) and value.startswith("$"):
         if value.startswith("$$"):
             return value[1:]
@@ -118,7 +118,7 @@ def read_advert(html: str) -> dict | None:
         # La page porte aussi des résumés d'annonces voisines, sans texte
         if isinstance(advert.get("advertText"), dict):
             kept = {key: advert.get(key) for key in _ARCHIVED}
-            return _resolve(kept, text_rows(flight))
+            return resolve(kept, text_rows(flight))
     return None
 
 

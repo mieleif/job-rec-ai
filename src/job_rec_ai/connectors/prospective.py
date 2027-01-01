@@ -7,10 +7,19 @@ Les champs « sza_* » sont structurés : ville, NPA, pays, introduction, tâche
 domaine d'activité, taux… Le texte reste dans la langue de l'annonce (lang ne traduit que
 les libellés). L'annonce publique vit à https://ohws.prospective.ch/public/v1/jobs/<viewkey>.
 Pas de date de publication dans l'API. Le board est l'URL du « medium » (le canal de
-publication : Helvetia Suisse = 1005736).
+publication : Helvetia Suisse = 1005736). Il se lit dans le HTML du site carrière de
+l'employeur, sous la forme « careercenter/<medium> ».
 """
 
-from job_rec_ai.connectors.base import LocationFilter, build_jobs, envelope, paginate
+from itertools import zip_longest
+
+from job_rec_ai.connectors.base import (
+    LocationFilter,
+    build_jobs,
+    envelope,
+    paginate,
+    with_workload,
+)
 from job_rec_ai.geo import is_switzerland
 from job_rec_ai.http import PoliteClient
 from job_rec_ai.markdown import html_to_markdown, join_markdown
@@ -25,12 +34,23 @@ _TEXT = ("sza_introduction", "sza_tasks", "sza_requirements", "sza_offer",
          "sza_company_profil")
 
 
+def _place(szas: dict, field: str) -> str:
+    """« Rheinfelden, CH-4310 » : le NPA situe aussi une commune inconnue de geo. Plusieurs
+    sites sont séparés par « ; » (« Bruderholz;Liestal », « 4101;4410 »)."""
+    swiss = is_switzerland(szas.get(f"{field}.country"))
+    cities = (szas.get(f"{field}.city") or "").split(";")
+    codes = (szas.get(f"{field}.zip") or "").split(";")
+    places = []
+    for city, code in zip_longest(cities, codes, fillvalue=""):
+        city, code = city.strip(), code.strip()
+        places.append(", ".join(p for p in (city, f"CH-{code}" if code and swiss else code) if p))
+    return " / ".join(p for p in places if p)
+
+
 def location_of(szas: dict) -> str:
-    """« Rheinfelden, CH-4310 » : le NPA situe aussi une commune inconnue de geo."""
-    city, zip_code = szas.get("sza_location.city"), szas.get("sza_location.zip")
-    if zip_code and is_switzerland(szas.get("sza_location.country")):
-        zip_code = f"CH-{zip_code}"
-    return ", ".join(p for p in (city, zip_code) if p)
+    """Le lieu de l'annonce, à défaut le lieu de travail (« sza_workplace ») : l'hôpital
+    universitaire de Bâle ne remplit que le second."""
+    return _place(szas, "sza_location") or _place(szas, "sza_workplace")
 
 
 class ProspectiveConnector:
@@ -51,7 +71,8 @@ class ProspectiveConnector:
         def to_fields(job: dict) -> dict:
             szas = job.get("szas") or {}
             return {
-                "title": szas.get("sza_title") or job["title"],
+                "title": with_workload(szas.get("sza_title") or job["title"],
+                                       szas.get("sza_pensum.min"), szas.get("sza_pensum.max")),
                 "url": f"{JOB_PAGE}/{job['viewkey']}",
                 "location": location_of(szas),
                 "description": " ".join(clean_html(szas[k]) for k in _TEXT if szas.get(k)),
