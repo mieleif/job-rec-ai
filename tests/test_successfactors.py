@@ -250,7 +250,10 @@ def test_lieu_avec_canton_tronque():
     ("Basel-Verkaufer-Base", True), ("Thun-Verkaufer-Bern", True),
     # Mediclinic : ville tronquée, NPA en fin d'URL ; une année n'est pas un NPA
     ("Hirslanden-Clinique-Cecil-Secretaire-medicale-Laus-1003", False),
-    ("Hirslanden-Klinik-Hirslanden-Pflegefachperson-Zuri-8032", False),
+    # canton tronqué ou en code, suivi du NPA (Implenia, Holcim)
+    ("Hirslanden-Klinik-Hirslanden-Pflegefachperson-Zuri-8032", True),
+    ("Rümlang-Zimmermann-EFZ-Züri-8153", True), ("Untervaz-Baumaschinenführerin-GR-7", True),
+    ("Würenlingen-Mechanikerin-AG-5303", True), ("Essen-Projektleiter-Hochbau-45134", False),
     ("Graduate-Programme-Audit-2026", False),
 ])
 def test_prefiltre_canton_tronque(slug, expected):
@@ -304,10 +307,123 @@ def test_code_postal_etranger_ne_suffit_pas(slug):
     assert not successfactors.worth_fetching(slug)
 
 
-@pytest.mark.parametrize("slug", [
-    "Hirslanden-Clinique-Cecil-Secretaire-medicale-Laus-1003",
-    "Hirslanden-Klinik-Hirslanden-Pflegefachperson-Zuri-8032",
-])
-def test_npa_seul_sur_board_suisse(slug):
+def test_npa_seul_sur_board_suisse():
+    slug = "Hirslanden-Clinique-Cecil-Secretaire-medicale-Laus-1003"
     assert not successfactors.worth_fetching(slug)
     assert successfactors.worth_fetching(slug, allow_postal=True)
+
+
+def _client(pages, sleeps, asked=None):
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if asked is not None:
+            asked.append(path)
+        return httpx.Response(200, text=pages[path]) if path in pages else httpx.Response(404)
+    return PoliteClient(transport=httpx.MockTransport(handler), sleep=sleeps.append)
+
+
+def test_flux_rss_a_la_place_du_sitemap(sleeps):
+    """Schindler, tl : le flux donne le lieu, l'étranger n'est pas téléchargé."""
+    items = "".join(f"<item><title>x</title><link>{SITE}/Dual/job/{slug}/{n}/</link>"
+                    f"<g:location>{place}</g:location></item>"
+                    for n, slug, place in [(1, "Ebikon-Monteur", "Ebikon, Luzern, CH"),
+                                           (2, "Hertford-Engineer", "Hertford, England, GB")])
+    asked = []
+    pages = {"/sitemap.xml": f'<rss version="2.0"><channel>{items}</channel></rss>',
+             "/Dual/job/Ebikon-Monteur/1/": CLASSIC.replace("Meyrin, CH", "Ebikon, CH")}
+    with _client(pages, sleeps, asked) as client:
+        payload = REGISTRY["successfactors"].fetch(SITE, "Acme", client, keep=is_target)
+    (job,) = REGISTRY["successfactors"].parse(payload)
+    assert (job.location, job.source_id) == ("Ebikon, CH", "1")
+    assert "/Dual/job/Hertford-Engineer/2/" not in asked
+
+
+def test_texte_hors_microdonnees(sleeps):
+    """ZKB : la description balisée n'est qu'un en-tête, le texte est dans le bloc voisin."""
+    page = ('<div class="joblayouttoken"><span lang="de-DE" itemprop="description">'
+            "<h1>Berater:in Bau/Immobilien - Aargau</h1></span></div>"
+            '<div class="joblayouttoken"><span lang="de-DE"><p>Deine <b>Aufgaben</b></p></span>'
+            '</div><meta property="og:title" content="Berater:in Bau/Immobilien - Aargau">')
+    path = "/job/Zürich-Beraterin-BauImmobilien-Aargau/7/"
+    from urllib.parse import quote
+    pages = {"/sitemap.xml": f"<url><loc>{SITE}{quote(path)}</loc></url>", path: page}
+    with _client(pages, sleeps) as client:
+        payload = REGISTRY["successfactors"].fetch(SITE, "ZKB", client, keep=is_target)
+    (job,) = REGISTRY["successfactors"].parse(payload)
+    assert job.location == "Zürich" and job.description.endswith("Deine Aufgaben")
+    assert "**Aufgaben**" in job.description_markdown
+
+
+TEXTS = "https://texts.example/medium/1"
+
+
+def _coop(codes, sleeps):
+    """Deux annonces réduites à leur titre, et un medium Prospective avec ces codes."""
+    page = ('<span itemprop="addressLocality">Chur</span><h1 itemprop="title">Verkäufer:in</h1>'
+            '<span itemprop="description">Verkäufer:in</span><div>'
+            '<span class="joblayouttoken-label">Referenzcode:</span>'
+            '<span data-careersite-propertyid="adcode">{}</span></div>')
+    texts = [{"szas": {"sza_reference_code": code, "sza_tasks": "<ul><li>Kunden beraten</li></ul>",
+                       "sza_contact": "Erika Muster"}} for code in codes]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/medium/1/jobs":
+            return httpx.Response(200, json={"jobs": texts, "total": len(texts)})
+        if path == "/sitemap.xml":
+            return httpx.Response(200, text="".join(
+                f"<url><loc>{SITE}/job/Chur-Verk/{n}/</loc></url>" for n in (1, 2)))
+        return httpx.Response(200, text=page.format(path.split("/")[-2]))
+
+    connector = REGISTRY["successfactors"]
+    with PoliteClient(transport=httpx.MockTransport(handler), sleep=sleeps.append) as client:
+        payload = connector.fetch(f"{SITE}#texts={TEXTS}", "Coop", client, keep=is_target)
+    return payload, connector.parse(payload)
+
+
+def test_texte_pris_chez_prospective_par_code_de_reference(sleeps):
+    payload, (with_text, title_only) = _coop(["1"], sleeps)
+    assert with_text.description == "Verkäufer:in Kunden beraten"
+    assert "- Kunden beraten" in with_text.description_markdown
+    assert str(with_text.url) == f"{SITE}/job/Chur-Verk/1/"  # l'adresse ne change pas
+    assert title_only.description == "Verkäufer:in"
+    assert "Muster" not in str(payload)
+
+
+def test_aucun_code_commun_est_une_erreur(sleeps):
+    with pytest.raises(ValueError, match="aucun texte"):
+        _coop(["999"], sleeps)
+
+
+def test_annonce_bien_balisee_inchangee():
+    from job_rec_ai.connectors.schema_org import JobPostingPage
+    long = "Vos missions. " * 40
+    page = (f'<div class="joblayouttoken"><span lang="fr" itemprop="description">{long}</span>'
+            '</div><div class="joblayouttoken"><span lang="fr">Autre bloc</span></div>')
+    assert successfactors.unmarked_texts(JobPostingPage(page)) == []
+
+
+@pytest.mark.parametrize("slug", [
+    "Reiden-Baumaschinenmechaniker-Erdbewegung-(mw)", "Daillens-Apprenti(e)-mécanicien(ne)",
+    "Nussbaumen-Group-Internal-Auditor-(mwd)", "Subingen-Bauführerin-Subingen-(CH)-4553"])
+def test_prefiltre_garde_les_sites_suisses_des_multinationales(slug):
+    """Liebherr et Losinger Marazzi n'écrivent que la commune : sans elle, offre perdue."""
+    assert successfactors.worth_fetching(slug)
+
+
+@pytest.mark.parametrize("slug, title, address, kept", [
+    ("Freiburg-Polier-79108", "Polier", "", False),     # Fribourg-en-Brisgau (Implenia)
+    ("Freiburg-Polierin-1700", "Polierin", "", True),   # Fribourg (Losinger Marazzi)
+    ("Freiburg-Polier-79108", "Polier 79108", "", True),  # une référence, pas un code postal
+    ("Freiburg-Polier-79108", "Polier", '<meta itemprop="streetAddress" content="Fribourg, CH">',
+     True),
+])
+def test_code_postal_etranger_dans_l_url(slug, title, address, kept, sleeps):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/sitemap.xml":
+            return httpx.Response(200, text=f"<url><loc>{SITE}/job/{slug}/1/</loc></url>")
+        return httpx.Response(200, text=f'<span itemprop="title">{title}</span>{address}')
+
+    with PoliteClient(transport=httpx.MockTransport(handler), sleep=sleeps.append) as client:
+        payload = REGISTRY["successfactors"].fetch(SITE, "Acme", client, keep=is_target)
+    assert bool(payload["postings"]) == kept

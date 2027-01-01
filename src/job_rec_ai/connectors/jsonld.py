@@ -11,11 +11,21 @@ On archive le JSON-LD lui-même : c'est exactement ce que lit parse().
 Le fragment du board (jamais envoyé au serveur) décrit les sites qui s'écartent de ce schéma,
 plusieurs réglages séparés par « & » :
     #jobs=/fr/job/|/de/job/   chemins des annonces, quand elles ne sont pas sous la liste
-                              (softgarden : /job/<id>/… ; Radancy : /en/job/…)
+                              (softgarden : /job/<id>/… ; Radancy : /en/job/…), ou leur
+                              adresse complète si elles vivent sur un autre site (les hôpitaux
+                              soleurois : https://jobs.so-h.ch/offene-stellen/)
+    #match=-j\\d*\\.html$       expression régulière que doit contenir le chemin des annonces,
+                              quand aucun préfixe ne les distingue (rexx systems les met à la
+                              racine : /Physiotherapeutin-de-j433.html) ;
+                              ni « + » (lu comme une espace) ni « | » (qui sépare les valeurs)
     #drop=lang                paramètres d'URL à retirer en plus de ceux de suivi : la même
                               annonce sous une autre langue d'interface (Michael Page)
     #sitemaps=jobdetails      le board est un index de sitemaps : lire ceux dont l'URL
                               contient ce texte, qui ne listent que des annonces (Randstad)
+    #pages=/jobs/             le board est un sitemap simple, qui mêle annonces et autres
+                              pages : garder celles sous ces chemins (Teamtailor)
+    #more=/de/sitemap.xml     avec « pages », d'autres sitemaps du même site à lire aussi
+                              (Teamtailor en a un par langue, chacun avec ses annonces)
 """
 
 import html
@@ -31,9 +41,13 @@ from job_rec_ai.connectors.base import (
     build_jobs,
     envelope,
     get_html_or_skip,
+    page_workload,
     parse_date,
+    with_workload,
 )
 from job_rec_ai.connectors.schema_org import json_ld_job_posting
+from job_rec_ai.families import workload
+from job_rec_ai.geo import canton_of
 from job_rec_ai.http import PoliteClient
 from job_rec_ai.markdown import html_to_markdown, join_markdown
 from job_rec_ai.models import Job
@@ -61,6 +75,16 @@ _TEXT_FIELDS = ("description", "responsibilities", "qualifications", "experience
                 "educationRequirements", "skills", "jobBenefits")
 
 
+# Gabarit jamais rempli : l'hôpital de Glaris publie « xx » à la place de chaque texte
+_PLACEHOLDER = re.compile(r"(?:x+\s*)*", re.I)
+_HTML_LANG = re.compile(r"<html[^>]*\blang=[\"']([a-z]{2})")
+
+
+def _texts(job: dict) -> list[str]:
+    return [job[f] for f in _TEXT_FIELDS if isinstance(job.get(f), str)
+            and not _PLACEHOLDER.fullmatch(clean_html(job[f]))]
+
+
 def split_board(board: str) -> tuple[str, dict[str, list[str]]]:
     """« <liste>#jobs=/a/|/b/&drop=lang » → (liste, {"jobs": ["/a/", "/b/"], "drop": ["lang"]})."""
     url, _, fragment = board.partition("#")
@@ -69,17 +93,21 @@ def split_board(board: str) -> tuple[str, dict[str, list[str]]]:
 
 def job_links(html: str, page_url: str, board: str) -> tuple[list[str], str | None]:
     """Les liens vers les annonces, et la page suivante éventuelle. Par défaut une annonce est
-    un niveau sous la liste ; avec « #jobs=<chemin> », tout lien sous ce chemin du même site."""
+    un niveau sous la liste ; avec « #jobs=<chemin> », tout lien sous ce chemin du même site ;
+    avec « #match=<regex> », tout lien du même site dont le chemin la contient."""
     soup = BeautifulSoup(html, "html.parser")
     list_url, options = split_board(board)
-    jobs_paths = tuple(options.get("jobs", ()))
+    jobs_prefixes = tuple(urljoin(list_url, path) for path in options.get("jobs", ()))
+    pattern = re.compile("|".join(options["match"])) if "match" in options else None
     prefix = list_url.rstrip("/") + "/"
     site = urljoin(list_url, "/")
     links = []
     for a in soup.find_all("a", href=True):
         url = canonical_url(urljoin(page_url, a["href"]), options.get("drop", ()))
-        if jobs_paths:
-            ok = url.startswith(site) and urlsplit(url).path.startswith(jobs_paths)
+        if jobs_prefixes:
+            ok = url.startswith(jobs_prefixes)
+        elif pattern:
+            ok = url.startswith(site) and bool(pattern.search(urlsplit(url).path))
         else:
             rest = url.removeprefix(prefix)
             ok = rest != url and rest.strip("/") and "/" not in rest.strip("/")
@@ -102,11 +130,26 @@ def sitemap_links(client: PoliteClient, index_url: str, names: Collection[str]) 
     return list(links)
 
 
+def sitemap_pages(client: PoliteClient, sitemap_url: str, paths: Collection[str],
+                  more: Collection[str] = ()) -> list[str]:
+    """Les annonces d'un sitemap simple, et des sitemaps `more` du même site : leurs URL sous
+    un des `paths`. Aucune : erreur."""
+    links = dict.fromkeys(canonical_url(html.unescape(url))
+                          for sitemap in (sitemap_url, *(urljoin(sitemap_url, m) for m in more))
+                          for url in _LOC.findall(client.get_html(sitemap))
+                          if urlsplit(html.unescape(url)).path.startswith(tuple(paths)))
+    if not links:
+        raise ValueError(f"aucune annonce dans {sitemap_url} (chemins {', '.join(paths)})")
+    return list(links)
+
+
 def listed_links(client: PoliteClient, board: str) -> list[str]:
     """Toutes les annonces listées sous le board, en suivant les pages rel="next"."""
     page_url, options = split_board(board)
     if "sitemaps" in options:
         return sitemap_links(client, page_url, options["sitemaps"])
+    if "pages" in options:
+        return sitemap_pages(client, page_url, options["pages"], options.get("more", ()))
     links = []
     announced = visited = 0
     for _ in range(MAX_PAGES):
@@ -122,6 +165,11 @@ def listed_links(client: PoliteClient, board: str) -> list[str]:
         log.warning("%s : arrêt après %d pages, il en reste", board, MAX_PAGES)
     if announced > visited:  # pagination en JavaScript : des annonces ne sont pas vues
         log.warning("%s : %d pages annoncées, %d lues", board, announced, visited)
+    # Liens reconnus à leur forme ou sur un autre site : aucun lien veut dire que le site a
+    # changé, et une collecte vide expirerait toutes les offres
+    if not links and ("match" in options
+                      or any("://" in path for path in options.get("jobs", ()))):
+        raise ValueError(f"aucune annonce dans {board}")
     return links
 
 
@@ -146,6 +194,10 @@ def location_text(job: dict) -> str:
                          address.get("addressCountry"))
                 parts = [_clean(p.get("name", "") if isinstance(p, dict) else p or "")
                          for p in parts]
+                # « Region Basel » pour Dornach (SO) : une région de portail d'emploi, qui
+                # contredit le canton de la ville ; on l'ôte quand la ville suffit
+                if parts[1].startswith("Region ") and canton_of(f"{parts[0]}, {parts[2]}"):
+                    parts[1] = ""
                 texts.append(", ".join(p for p in parts if p))
     return " / ".join(t for t in texts if t)
 
@@ -189,6 +241,29 @@ def named_localities(job: dict) -> list[str]:
     return found
 
 
+def job_fields(posting: dict) -> dict:
+    """{"url", "ld": le JobPosting, éventuels "workload" et "lang"} → les champs de Job."""
+    job = posting["ld"]
+    kind = job.get("employmentType")
+    identifier = job.get("identifier")
+    if isinstance(identifier, dict):
+        identifier = identifier.get("value")
+    return {
+        "title": with_workload(_clean(job["title"]),
+                               *workload(posting.get("workload") or "")),
+        "url": posting["url"],
+        "location": location_text(job),
+        # clean_html décode une fois ; _clean rattrape les entités échappées deux fois
+        "description": _clean(" ".join(map(clean_html, _texts(job)))),
+        "description_markdown": join_markdown(map(html_to_markdown, _texts(job))),
+        "posted_at": parse_date(job.get("datePosted")),
+        "source_id": str(identifier or urlsplit(posting["url"]).path.rstrip("/")
+                         .rsplit("/", 1)[-1]),
+        "language": posting.get("lang"),
+        "employment_type": ", ".join(kind) if isinstance(kind, list) else kind,
+    }
+
+
 class JsonLdConnector:
     name = "jsonld"
 
@@ -206,30 +281,13 @@ class JsonLdConnector:
                 continue
             places = named_localities(job)
             if not places or any(keep(place) for place in places):
-                postings.append({"url": url, "ld": job})
+                # Sans titre, parse écarte cette annonce seule : ne pas échouer ici pour toutes
+                rate = page_workload(_clean(job.get("title") or ""), clean_html(page))
+                posting = {"url": url, "ld": job, "workload": rate}
+                if not _texts(job):  # rien d'où deviner la langue : celle de la page
+                    posting["lang"] = (_HTML_LANG.search(page) or [None, None])[1]
+                postings.append(posting)
         return envelope(self.name, company, board, postings)
 
     def parse(self, payload: dict) -> list[Job]:
-        def to_fields(posting: dict) -> dict:
-            job = posting["ld"]
-            kind = job.get("employmentType")
-            identifier = job.get("identifier")
-            if isinstance(identifier, dict):
-                identifier = identifier.get("value")
-            return {
-                "title": _clean(job["title"]),
-                "url": posting["url"],
-                "location": location_text(job),
-                # clean_html décode une fois ; _clean rattrape les entités échappées deux fois
-                "description": _clean(" ".join(clean_html(job[f]) for f in _TEXT_FIELDS
-                                               if isinstance(job.get(f), str))),
-                "description_markdown": join_markdown(html_to_markdown(job[f])
-                                                      for f in _TEXT_FIELDS
-                                                      if isinstance(job.get(f), str)),
-                "posted_at": parse_date(job.get("datePosted")),
-                "source_id": str(identifier or urlsplit(posting["url"]).path.rstrip("/")
-                                 .rsplit("/", 1)[-1]),
-                "employment_type": ", ".join(kind) if isinstance(kind, list) else kind,
-            }
-
-        return build_jobs(payload, to_fields)
+        return build_jobs(payload, job_fields)

@@ -55,7 +55,7 @@ def rank(jobs: list[dict], cv_text: str, unique: bool = False, k1: float = K1,
          b: float = B, index: BM25 | None = None) -> list[dict]:
     """Toutes les offres, de la plus pertinente à la moins pertinente, avec leur score.
     `index` : un BM25 déjà construit sur ces offres (k1 et b sont alors les siens)."""
-    index = index or BM25([document(j) for j in jobs], k1=k1, b=b)
+    index = index or BM25((document(j) for j in jobs), k1=k1, b=b)
     scores = index.scores(query_terms(cv_text, unique))
     order = sorted(range(len(jobs)), key=lambda i: -scores[i])
     return [{**jobs[i], "score": float(scores[i])} for i in order]

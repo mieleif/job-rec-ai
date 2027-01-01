@@ -360,3 +360,49 @@ docker exec cv-app wget -qO- --header "Authorization: Bearer $JOB_REC_TOKEN" \
 Retour arrière : remettre l'ancien `JOB_REC_TAG` et `docker compose up -d api`. L'ancienne
 version ignore la colonne ajoutée et sert les langues recalculées telles quelles (elle ne les
 réécrit qu'à sa prochaine collecte, avec l'ancienne règle).
+
+## Mise à jour du 01.01.2027 : 61 employeurs de plus
+
+Le catalogue passe d'environ 5 100 à 9 400 offres (135 employeurs collectés au lieu de 74).
+**Deux fichiers changent en plus de l'image** : `docker-compose.yml` (plafond de l'API : 1 Go)
+et `job-rec-ai-crawl.service` (délai : 6 h). Ne pas déployer l'image `5f472a5` ni une plus
+ancienne du 01.01 : l'API y dépasserait son plafond de mémoire (1 137 Mo simulés pour 768).
+
+```bash
+(
+  set -e
+  cd /opt/job-rec-ai
+  free -m                                     # il faut au moins ~800 Mo « available »
+  grep '^JOB_REC_TAG=' .env                   # noter l'ancien tag (retour arrière)
+  sudo systemctl stop job-rec-ai-crawl.timer
+  trap 'sudo systemctl start job-rec-ai-crawl.timer' EXIT
+  if systemctl is-active --quiet job-rec-ai-crawl; then
+    echo 'Une collecte tourne encore : attendre sa fin, puis relancer.'; exit 1
+  fi
+  cp docker-compose.yml docker-compose.yml.avant
+  for f in docker-compose.yml job-rec-ai-crawl.service; do
+    curl -fsSLO "https://raw.githubusercontent.com/mieleif/job-rec-ai/main/deploy/$f"; done
+  sudo cp job-rec-ai-crawl.service /etc/systemd/system/ && sudo systemctl daemon-reload
+  sed -i 's/^JOB_REC_TAG=.*/JOB_REC_TAG=<sha>/' .env
+  docker compose pull api && docker compose up -d api
+  sleep 15; docker exec cv-app wget -qO- http://job-rec-ai:8000/health
+  sudo systemctl start --no-block job-rec-ai-crawl    # ou attendre 03:17 UTC
+)
+```
+
+Après la collecte (durée à noter : elle n'a jamais été mesurée avec ces employeurs) :
+
+```bash
+journalctl -u job-rec-ai-crawl -n 200         # bilan : Zoug et Baden en particulier
+docker stats --no-stream job-rec-ai           # mémoire de l'API après rechargement (~600 Mo)
+docker inspect -f '{{.State.OOMKilled}} {{.RestartCount}}' job-rec-ai    # « false 0 »
+```
+
+Zoug n'a jamais été lu et Baden évite son Workday, bloqué depuis le VPS : une erreur sur l'un
+d'eux n'arrête pas les autres. Entre la fin de la collecte et celle de `embed`, `/recommend` sert
+BM25 seul (moins de 90 % des offres ont un vecteur) ; c'est attendu.
+
+Retour arrière : remettre l'ancien tag et `docker-compose.yml.avant`, puis
+`docker compose up -d api`. **Si la nouvelle collecte a déjà tourné**, l'ancienne image
+rechargerait les 9 400 offres avec l'ancien index : garder le nouveau Compose et porter
+`mem_limit` à 1,5 Go, ou restaurer une sauvegarde de la base.

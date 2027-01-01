@@ -64,3 +64,25 @@ def test_prospective_parse_vraie_fixture():
     assert all(j.company == "Helvetia Baloise" and is_target(j.location)
                and j.description and "<" not in j.description for j in jobs)
     assert [j.language for j in jobs] == [p["language"] for p in payload["postings"]]
+
+
+def test_lieu_de_travail_a_defaut_et_date():
+    """Bühler ne remplit que sza_workplace ; V-ZUG échappe ses titres ; start_date = parution."""
+    job = _job(9, "Umbau &amp; Retouren", "", "")
+    job["start_date"] = "2026-12-22T13:41:53Z"
+    job["szas"] |= {"sza_workplace.city": "Uzwil", "sza_workplace.zip": "9240",
+                    "sza_workplace.country": "Schweiz"}
+    (parsed,) = REGISTRY["prospective"].parse({"company": "X", "ats": "prospective",
+                                               "postings": [job]})
+    assert (parsed.title, parsed.location) == ("Umbau & Retouren", "Uzwil, CH-9240")
+    assert str(parsed.posted_at) == "2026-12-22"
+
+
+@pytest.mark.parametrize("szas, expected", [
+    ({"sza_location.city": "Bruderholz;Liestal", "sza_location.zip": "4101;4410",
+      "sza_location.country": "Schweiz"}, "Bruderholz, CH-4101 / Liestal, CH-4410"),
+    ({"sza_location.city": "", "sza_workplace.city": "Basel", "sza_workplace.zip": "4031",
+      "sza_workplace.country": "Schweiz"}, "Basel, CH-4031"),
+    ({}, "")])
+def test_lieux_multiples_et_lieu_de_travail(szas, expected):
+    assert prospective.location_of(szas) == expected

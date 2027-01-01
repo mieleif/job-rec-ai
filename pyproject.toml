@@ -14,6 +14,7 @@ dependencies = [
     "httpx>=0.28.1",
     "markdown-it-py>=4.2.0",
     "numpy>=2.5.4",
+    "protego>=0.7.0",
     "pydantic>=2.14.1",
     "pypdf>=6.21.4",
 ]

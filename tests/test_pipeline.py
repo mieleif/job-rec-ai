@@ -60,10 +60,11 @@ def _job(n, title="Data Engineer"):
                location="Genève", description="Pipelines.", source="workday")
 
 
-def test_canton_de_repli_celui_de_l_employeur(con):
+@pytest.mark.parametrize("source", ["jsonld", "umantis", "solique"])
+def test_canton_de_repli_celui_de_l_employeur(con, source):
     storage.upsert_companies(con, [{**COMPANIES[0], "company": "Acme"}])  # Acme : GE
     sans_ville = {"location": "Place du Bourg-de-Four 1"}
-    maison = _job(1).model_copy(update={**sans_ville, "source": "jsonld"})
+    maison = _job(1).model_copy(update={**sans_ville, "source": source})
     ats = _job(2, "Analyste").model_copy(update=sans_ville)  # source workday
     storage.upsert_jobs(con, [pipeline.enrich(maison), pipeline.enrich(ats)],
                         datetime(2026, 10, 1))

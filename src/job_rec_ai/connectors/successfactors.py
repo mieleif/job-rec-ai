@@ -9,12 +9,19 @@ aux deux générations :
 Les annonces de la génération récente n'ont ni lieu ni date en microdonnées : le lieu se lit
 dans l'URL (ce qui précède le titre), la date dans le sitemap (<lastmod>, la date de dernière
 modification : une approximation de la date de publication).
+Quelques sites (Schindler, tl) publient sous la même adresse un flux RSS au lieu d'un sitemap :
+pas de date, mais le lieu de chaque annonce, qui sert alors de filtre avant de la télécharger.
+
+Coop n'y publie que les titres ; le texte est chez Prospective, qui diffuse les mêmes annonces
+avec le même code de référence. On le demande par le fragment du board (jamais envoyé) :
+    https://jobs.coop.ch#texts=https://ohws.prospective.ch/public/v1/medium/1000103
+L'annonce garde son adresse ; celles que Prospective n'a pas gardent leur titre seul.
 """
 
 import html
 import re
 from datetime import date
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 from job_rec_ai.connectors.base import (
     LocationFilter,
@@ -23,8 +30,9 @@ from job_rec_ai.connectors.base import (
     get_html_or_skip,
     parse_date,
 )
+from job_rec_ai.connectors.prospective import texts_by_reference
 from job_rec_ai.connectors.schema_org import JobPostingPage
-from job_rec_ai.geo import is_switzerland, mentions_target_place
+from job_rec_ai.geo import TARGET_CANTONS, is_switzerland, mentions_target_place
 from job_rec_ai.http import PoliteClient
 from job_rec_ai.markdown import html_to_markdown, join_markdown
 from job_rec_ai.models import Job
@@ -35,10 +43,16 @@ from job_rec_ai.text import clean_html, normalize
 # on télécharge tout : certaines URL ne contiennent pas le lieu (SIG).
 FULL_SCAN_MAX = 300
 _ENTRY = re.compile(r"<url>\s*<loc>([^<]+/job/[^<]+)</loc>(?:\s*<lastmod>([^<]+)</lastmod>)?")
+_ITEM = re.compile(r"<item>(.*?)</item>", re.S)
+_ITEM_LINK = re.compile(r"<link>([^<]+/job/[^<]+)</link>")
+_ITEM_PLACE = re.compile(r"<g:location>([^<]+)</g:location>")
 _JOB_ID = re.compile(r"/(\d+)/?$")
 # NPA possible en fin d'URL, dans toute la Suisse ; 2000-2099 écartés ici pour ne pas
 # confondre les années des programmes diplômés. Le lieu du détail tranche ensuite.
 _SWISS_NPA = re.compile(r"-(1\d{3}|2[1-9]\d{2}|[3-9]\d{3})$")
+# « Freiburg-Polier-(mwd)-Ingenieurbau-79108 » : un code postal à cinq chiffres (Allemagne,
+# France…). Implenia et Hexagon n'écrivent le lieu que là, sans pays
+_FOREIGN_POSTAL = re.compile(r"-(\d{5})$")
 # Date.toString() de Java : « Tue Nov 03 02:00:00 CET 2026 », quel que soit le fuseau
 _JAVA_DATE = re.compile(r"^\w{3} (\w{3}) (\d{1,2}) \d{2}:\d{2}:\d{2} \S+ (\d{4})$")
 _MONTHS = {m: i for i, m in enumerate(
@@ -50,10 +64,30 @@ def sitemap_entries(xml: str) -> list[tuple[str, str | None]]:
     return [(html.unescape(url), lastmod) for url, lastmod in _ENTRY.findall(xml)]
 
 
+def rss_entries(xml: str) -> list[tuple[str, str]]:
+    """Flux RSS servi à la place du sitemap → [(URL de l'annonce, lieu)]."""
+    entries = []
+    for item in _ITEM.findall(xml):
+        link, place = _ITEM_LINK.search(item), _ITEM_PLACE.search(item)
+        if link:
+            entries.append((html.unescape(link.group(1)),
+                            html.unescape(place.group(1)) if place else ""))
+    return entries
+
+
 def _slug(url: str) -> str:
     """« …/job/Le-Grand-Saconnex-Stagiaire-graphiste-Gen%C3%A8/137/ » → « Le-Grand-Saconnex-… »"""
     path = unquote(urlsplit(url).path)
     return path.split("/job/", 1)[1].split("/", 1)[0] if "/job/" in path else ""
+
+
+def foreign_by_url(page: JobPostingPage, url: str, title: str | None) -> bool:
+    """L'URL finit-elle par un code postal étranger, quand l'annonce ne donne pas son lieu ?
+    « Freiburg … 79108 » est en Allemagne, pas dans le canton de Fribourg. Un nombre qui est
+    dans le titre (une référence) ne compte pas, ni un lieu donné en microdonnées."""
+    match = _FOREIGN_POSTAL.search(_slug(url))
+    return bool(match and match.group(1) not in (title or "")
+                and not page.prop("streetAddress") and not page.prop("addressLocality"))
 
 
 def _words(text: str) -> list[str]:
@@ -80,6 +114,11 @@ def location_from_url(url: str, title: str) -> str:
     for start in range(len(keys)):
         if title_starts_at(start):
             return " ".join(words[:start])
+    # « Bau/Immobilien » devient « BauImmobilien » dans l'URL (ZKB) : comparer sans séparateurs
+    title_key = "".join(head)
+    for start in range(len(keys)):
+        if title_key and "".join(keys[start:]).startswith(title_key):
+            return " ".join(words[:start])
     return ""
 
 
@@ -90,6 +129,7 @@ def location_from_url(url: str, title: str) -> str:
 # ceux qu'on connaît.
 CATEGORY_LABELS = ("Spécialisation professionnelle", "Fachrichtung", "Job Function")
 LEVEL_LABELS = ("Poste", "Position", "Stelle")
+REFERENCE_LABELS = ("Referenzcode", "Code de référence", "Codice di riferimento")
 
 
 def details_of(page: JobPostingPage) -> dict[str, str]:
@@ -104,6 +144,23 @@ def details_of(page: JobPostingPage) -> dict[str, str]:
         if name and text:
             details[name] = text
     return details
+
+
+# En deçà, la description balisée n'est qu'un en-tête (ZKB : titre, domaine, lieu, taux)
+SHORT_DESCRIPTION = 300
+
+
+def unmarked_texts(page: JobPostingPage) -> list[str]:
+    """Les blocs de texte de l'annonce que le site n'a pas balisés en microdonnées, quand la
+    description balisée est trop courte pour être l'annonce (ZKB : tout le texte est dans des
+    blocs voisins). Vide sinon : une annonce bien balisée n'est pas modifiée."""
+    marked = " ".join(tag.get_text(" ", strip=True) for tag in page.tags("description"))
+    if len(marked) >= SHORT_DESCRIPTION:
+        return []
+    return [str(span) for span in page.soup.select(".joblayouttoken span[lang]")
+            if not span.get("itemprop") and not span.get("data-careersite-propertyid")
+            and not span.find_parent(attrs={"itemprop": True})
+            and not span.find_parent("span", lang=True) and span.get_text(strip=True)]
 
 
 def _first(details: dict[str, str], labels: tuple[str, ...]) -> str | None:
@@ -139,8 +196,13 @@ def worth_fetching(slug: str, *, allow_postal: bool = False) -> bool:
     dernier mot (Coop : « Colombier-Vendeur-Neuc »). Un NPA seul ne suffit que pour
     un board déjà limité à la Suisse : Brisbane 4000 et Lausanne 1003 ont quatre chiffres.
     Grossier exprès : le verdict vient du lieu de l'annonce, une fois téléchargée."""
-    last = slug.rsplit("-", 1)[-1]
+    # Implenia, Holcim : le canton (tronqué ou en code) est suivi du NPA, parfois tronqué
+    # lui aussi (« Rümlang-Zimmermann-Züri-8153 », « Untervaz-Baumaschinenführerin-GR-7 »)
+    words = slug.split("-")
+    has_postal = len(words) > 1 and bool(re.fullmatch(r"\d{1,4}", words[-1]))
+    last = words[-2] if has_postal else words[-1]
     return (mentions_target_place(slug) or mentions_target_place(full_region(last))
+            or (has_postal and last in TARGET_CANTONS)
             or (allow_postal and bool(_SWISS_NPA.search(slug))))
 
 
@@ -194,8 +256,10 @@ class SuccessFactorsConnector:
         # publie Hirslanden (/Hirslanden/job/…), l'Afrique du Sud et le Moyen-Orient ensemble
         parts = urlsplit(board.rstrip("/"))
         site = f"{parts.scheme}://{parts.netloc}"
+        xml = client.get_html(f"{site}/sitemap.xml")
+        places = dict(rss_entries(xml))  # {} pour un vrai sitemap
         entries = [(url, lastmod) for url, lastmod
-                   in sitemap_entries(client.get_html(f"{site}/sitemap.xml"))
+                   in sitemap_entries(xml) or [(url, None) for url in places]
                    if urlsplit(url).path.startswith(f"{parts.path}/")]
         if not entries:
             raise ValueError(f"aucune annonce de {board} dans {site}/sitemap.xml")
@@ -204,18 +268,31 @@ class SuccessFactorsConnector:
         # Sur un board mondial (EY), un code à quatre chiffres peut être étranger.
         allow_postal = parts.path.casefold() == "/hirslanden"
 
+        # Un échec ici fait échouer l'employeur : ses offres restent en ligne avec leur texte
+        # de la veille, au lieu de le perdre pour une nuit
+        texts_board = dict(parse_qsl(parts.fragment)).get("texts")
+        other_texts = texts_by_reference(client, texts_board) if texts_board else {}
+
         postings = []
         for url, lastmod in entries:
-            if prefilter and not worth_fetching(_slug(url), allow_postal=allow_postal):
+            if places.get(url):
+                if not keep(places[url]):
+                    continue
+            elif prefilter and not worth_fetching(_slug(url), allow_postal=allow_postal):
                 continue
             raw = get_html_or_skip(client, url)  # retirée mais encore dans le sitemap : None
             if raw is None:
                 continue
             page = JobPostingPage(raw)
             title = title_of(page)  # hors microdonnées s'il vient d'og:title : on le garde à part
-            if keep(location_of(page, url, title)):
+            if keep(location_of(page, url, title)) and not foreign_by_url(page, url, title):
+                details = details_of(page)
+                texts = (unmarked_texts(page)
+                         or other_texts.get(_first(details, REFERENCE_LABELS) or "", []))
                 postings.append({"url": url, "lastmod": lastmod, "title": title,
-                                 "html": page.markup(), "details": details_of(page)})
+                                 "html": page.markup(), "details": details, "texts": texts})
+        if texts_board and postings and not any(p["texts"] for p in postings):
+            raise ValueError(f"aucun texte de {texts_board} ne correspond aux annonces de {board}")
         return envelope(self.name, company, board, postings)
 
     def parse(self, payload: dict) -> list[Job]:
@@ -224,13 +301,13 @@ class SuccessFactorsConnector:
             job_id = _JOB_ID.search(posting["url"])
             title = posting.get("title") or page.prop("title")  # archives d'avant « title »
             details = posting.get("details") or {}  # archives d'avant « details » : rien
+            texts = [*map(str, page.tags("description")), *(posting.get("texts") or [])]
             return {
                 "title": title,
                 "url": posting["url"],
                 "location": location_of(page, posting["url"], title),
-                "description": " ".join(clean_html(str(t)) for t in page.tags("description")),
-                "description_markdown": join_markdown(html_to_markdown(str(t))
-                                                      for t in page.tags("description")),
+                "description": " ".join(clean_html(t) for t in texts),
+                "description_markdown": join_markdown(html_to_markdown(t) for t in texts),
                 # Coop n'écrit souvent que le titre : le texte ne suffit pas à trancher
                 "language": declared_language(page),
                 "posted_at": posted_on(page.prop("datePosted")) or parse_date(posting["lastmod"]),

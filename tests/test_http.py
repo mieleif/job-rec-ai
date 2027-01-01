@@ -3,7 +3,7 @@ import pytest
 from fake_ats import transport
 
 from job_rec_ai.connectors.base import get_html_or_skip
-from job_rec_ai.http import BlockedByBotProtection, DisallowedByRobots, PoliteClient
+from job_rec_ai.http import BlockedByBotProtection, DisallowedByRobots, PoliteClient, RobotsRules
 
 
 def make_client(handler, sleeps):
@@ -182,3 +182,40 @@ def test_user_agent_identifiable():
     with make_client(handler, []) as client:
         client.get_json("https://x.example/jobs")
     assert all("job-rec-ai" in ua and "github.com" in ua for ua in seen)
+
+
+@pytest.mark.parametrize("path, allowed", [
+    ("/fr_FR/careers/JobDetail/X/1", True),   # joker : urllib seul dirait non
+    ("/careers/SearchJobs/", True),
+    ("/fr_FR/interne", False),
+    ("/fr_FR/careers/x?qtvc=1", False),       # la règle la plus longue l'emporte
+])
+def test_robots_jokers_et_regle_la_plus_longue(path, allowed):
+    rules = RobotsRules("User-agent: *\nAllow: /$\nAllow: /careers\nAllow: /*/careers\n"
+                        "Disallow: /*/careers/*qtvc=\nDisallow: /")
+    assert rules.allows(f"https://x.example{path}") is allowed
+
+
+def test_robots_interdiction_qui_nous_vise():
+    rules = RobotsRules("User-agent: job-rec-ai\nDisallow: /\n\nUser-agent: *\nAllow: /")
+    assert not rules.allows("https://x.example/jobs")
+
+
+def test_robots_groupe_d_un_autre_robot():
+    # « github » est dans l'adresse de contact de notre user-agent, pas dans notre nom
+    rules = RobotsRules("User-agent: GitHub\nAllow: /\n\nUser-agent: *\nDisallow: /")
+    assert not rules.allows("https://x.example/jobs")
+
+
+def test_robots_demande_en_texte():
+    """Solique répond 406 à « Accept: application/json » : son robots.txt serait ignoré."""
+    def handler(request):
+        if request.url.path == "/robots.txt":
+            if "text/plain" not in request.headers["accept"]:
+                return httpx.Response(406)
+            return httpx.Response(200, text="User-agent: *\nDisallow: /prive/")
+        return httpx.Response(200)
+
+    with PoliteClient(transport=httpx.MockTransport(handler), sleep=lambda s: None) as client:
+        assert not client.allowed("https://x.example/prive/1")
+        assert client.allowed("https://x.example/public/1")
