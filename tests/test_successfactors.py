@@ -354,6 +354,47 @@ def test_texte_hors_microdonnees(sleeps):
     assert "**Aufgaben**" in job.description_markdown
 
 
+TEXTS = "https://texts.example/medium/1"
+
+
+def _coop(codes, sleeps):
+    """Deux annonces réduites à leur titre, et un medium Prospective avec ces codes."""
+    page = ('<span itemprop="addressLocality">Chur</span><h1 itemprop="title">Verkäufer:in</h1>'
+            '<span itemprop="description">Verkäufer:in</span><div>'
+            '<span class="joblayouttoken-label">Referenzcode:</span>'
+            '<span data-careersite-propertyid="adcode">{}</span></div>')
+    texts = [{"szas": {"sza_reference_code": code, "sza_tasks": "<ul><li>Kunden beraten</li></ul>",
+                       "sza_contact": "Erika Muster"}} for code in codes]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/medium/1/jobs":
+            return httpx.Response(200, json={"jobs": texts, "total": len(texts)})
+        if path == "/sitemap.xml":
+            return httpx.Response(200, text="".join(
+                f"<url><loc>{SITE}/job/Chur-Verk/{n}/</loc></url>" for n in (1, 2)))
+        return httpx.Response(200, text=page.format(path.split("/")[-2]))
+
+    connector = REGISTRY["successfactors"]
+    with PoliteClient(transport=httpx.MockTransport(handler), sleep=sleeps.append) as client:
+        payload = connector.fetch(f"{SITE}#texts={TEXTS}", "Coop", client, keep=is_target)
+    return payload, connector.parse(payload)
+
+
+def test_texte_pris_chez_prospective_par_code_de_reference(sleeps):
+    payload, (with_text, title_only) = _coop(["1"], sleeps)
+    assert with_text.description == "Verkäufer:in Kunden beraten"
+    assert "- Kunden beraten" in with_text.description_markdown
+    assert str(with_text.url) == f"{SITE}/job/Chur-Verk/1/"  # l'adresse ne change pas
+    assert title_only.description == "Verkäufer:in"
+    assert "Muster" not in str(payload)
+
+
+def test_aucun_code_commun_est_une_erreur(sleeps):
+    with pytest.raises(ValueError, match="aucun texte"):
+        _coop(["999"], sleeps)
+
+
 def test_annonce_bien_balisee_inchangee():
     from job_rec_ai.connectors.schema_org import JobPostingPage
     long = "Vos missions. " * 40

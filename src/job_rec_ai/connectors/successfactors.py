@@ -11,12 +11,17 @@ dans l'URL (ce qui précède le titre), la date dans le sitemap (<lastmod>, la d
 modification : une approximation de la date de publication).
 Quelques sites (Schindler, tl) publient sous la même adresse un flux RSS au lieu d'un sitemap :
 pas de date, mais le lieu de chaque annonce, qui sert alors de filtre avant de la télécharger.
+
+Coop n'y publie que les titres ; le texte est chez Prospective, qui diffuse les mêmes annonces
+avec le même code de référence. On le demande par le fragment du board (jamais envoyé) :
+    https://jobs.coop.ch#texts=https://ohws.prospective.ch/public/v1/medium/1000103
+L'annonce garde son adresse ; celles que Prospective n'a pas gardent leur titre seul.
 """
 
 import html
 import re
 from datetime import date
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 from job_rec_ai.connectors.base import (
     LocationFilter,
@@ -25,6 +30,7 @@ from job_rec_ai.connectors.base import (
     get_html_or_skip,
     parse_date,
 )
+from job_rec_ai.connectors.prospective import texts_by_reference
 from job_rec_ai.connectors.schema_org import JobPostingPage
 from job_rec_ai.geo import TARGET_CANTONS, is_switzerland, mentions_target_place
 from job_rec_ai.http import PoliteClient
@@ -123,6 +129,7 @@ def location_from_url(url: str, title: str) -> str:
 # ceux qu'on connaît.
 CATEGORY_LABELS = ("Spécialisation professionnelle", "Fachrichtung", "Job Function")
 LEVEL_LABELS = ("Poste", "Position", "Stelle")
+REFERENCE_LABELS = ("Referenzcode", "Code de référence", "Codice di riferimento")
 
 
 def details_of(page: JobPostingPage) -> dict[str, str]:
@@ -261,6 +268,11 @@ class SuccessFactorsConnector:
         # Sur un board mondial (EY), un code à quatre chiffres peut être étranger.
         allow_postal = parts.path.casefold() == "/hirslanden"
 
+        # Un échec ici fait échouer l'employeur : ses offres restent en ligne avec leur texte
+        # de la veille, au lieu de le perdre pour une nuit
+        texts_board = dict(parse_qsl(parts.fragment)).get("texts")
+        other_texts = texts_by_reference(client, texts_board) if texts_board else {}
+
         postings = []
         for url, lastmod in entries:
             if places.get(url):
@@ -274,9 +286,13 @@ class SuccessFactorsConnector:
             page = JobPostingPage(raw)
             title = title_of(page)  # hors microdonnées s'il vient d'og:title : on le garde à part
             if keep(location_of(page, url, title)) and not foreign_by_url(page, url, title):
+                details = details_of(page)
+                texts = (unmarked_texts(page)
+                         or other_texts.get(_first(details, REFERENCE_LABELS) or "", []))
                 postings.append({"url": url, "lastmod": lastmod, "title": title,
-                                 "html": page.markup(), "details": details_of(page),
-                                 "texts": unmarked_texts(page)})
+                                 "html": page.markup(), "details": details, "texts": texts})
+        if texts_board and postings and not any(p["texts"] for p in postings):
+            raise ValueError(f"aucun texte de {texts_board} ne correspond aux annonces de {board}")
         return envelope(self.name, company, board, postings)
 
     def parse(self, payload: dict) -> list[Job]:
