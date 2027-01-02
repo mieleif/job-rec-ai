@@ -70,6 +70,11 @@ def target_facets(facets: list[dict], keep: LocationFilter) -> dict[str, list[st
     « CH-GVA-01 »), et conclure « rien ici » expirerait toutes les offres de l'employeur.
     """
     flat = _facet_values(facets)
+    # Seulement la facette pays standard, qui couvre tous les lieux d'une offre (vérifié le
+    # 04.11.2026). Certains boards ont la leur : Location_Country (HP, Ferring, Julius Baer),
+    # Country (Edwards). Rien ne prouve qu'elle compte les lieux secondaires, or les 3 offres
+    # suisses vues chez HP en novembre avaient toutes leur lieu principal à l'étranger : on
+    # garde le parcours complet (~80 requêtes par nuit pour ces 4 boards).
     for name, matches in (("locationCountry", lambda d: d == TARGET_COUNTRY),
                           ("locations", keep)):
         ids = [v["id"] for v in flat.get(name, []) if matches(v.get("descriptor"))]

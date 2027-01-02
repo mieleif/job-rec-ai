@@ -169,6 +169,8 @@ def _cmd_fixture(args, con):
 
 def _cmd_benchmark(args, con):
     keys = benchmark.credentials()
+    # avec --verbose, httpx journalise chaque URL, et celles d'Adzuna contiennent nos clés
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     tracked = [c["company"] for c in load_companies(args.companies)]
     ours = dict(storage.counts(con, "company", limit=None))
     with PoliteClient(delay=args.delay) as client:
