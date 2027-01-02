@@ -75,6 +75,10 @@ le 2027-01-02 (seuls les liens relatifs sont adaptés). Une décision plus réce
   détection (lingua, fastText) : plus précise sur les textes courts, mais une dépendance
   lourde et non explicable, et un titre seul reste indécidable de toute façon.
 
+- **2026-11-16 · Mise en production du périmètre suisse.** VPS passé de `454eb3b` à
+  `75e33fa` (fusion de la PR 22) ; API saine ; collecte nationale lancée à 13:52 UTC. Avant :
+  1 693 offres servies, API 189 Mo / 384 Mo. Résultat de la collecte à consigner.
+
 - **2026-11-16 · Géographie suisse adossée au répertoire officiel des localités.** La
   relecture de la branche nationale a trouvé des homonymes étrangers classés suisses
   (Emmen NL, Cham DE, Baden AT ; en base 3 offres : Freiburg i. Br. et Palma de Mallorca) et

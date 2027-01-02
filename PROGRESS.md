@@ -282,6 +282,17 @@ embeddings, l'API pour DoxAI ou l'expiration.
   plus), `null` en BM25. Calibré sur les 92 offres notées : ≥ 0,30 garde 5 offres (4 notées 2,
   1 notée 0) et 0,06 % du corpus ; les rerankers sont écartés (une offre notée 0 à 0,82).
   Chiffres et personas : docs/integration-doxai.md.
+
+- **2026-11-16 · Déploiement continu sur le VPS, par SHA exact (comme cv-app).** Leif voulait
+  ne plus éditer `.env` à la main. Choix : un workflow `Deploy` déclenché quand CI et Image
+  réussissent sur `main` (et à la main pour un SHA ou un retour arrière), plutôt que de suivre
+  `latest`. Raison : savoir ce qui tourne, revenir en arrière en une action, ne jamais
+  déployer en douce. `deploy/deploy.sh` (exécuté par SSH) refuse pendant la collecte
+  (état systemd `activating`, test corrigé le 2027-01-02 : `is-active --quiet` ne la voyait pas),
+  vérifie `/health` et `/status`, et remet l'ancien tag en cas d'échec. Il faut quatre secrets
+  `PRODUCTION_SSH_*` dans l'environnement `production` (mêmes noms que cv-app), à poser par
+  Leif. Le script n'a pas encore été exécuté sur le VPS.
+
 ## Contraintes à connaître
 
 - **SuccessFactors, des descriptions maigres** (rapport qualité du VPS, 06.11) : 46 % des
@@ -373,6 +384,10 @@ embeddings, l'API pour DoxAI ou l'expiration.
 ## Journal des sessions
 
 Octobre et novembre 2026 : [docs/PROGRESS-archive.md](docs/PROGRESS-archive.md).
+
+- **2027-01-02 (déploiement continu)** : PR #23 remise à jour avec `main` ; `deploy/deploy.sh`
+  reconnaît maintenant une collecte en cours (essayé avec de faux `systemctl` et `docker`, pas
+  sur le VPS).
 
 - **2027-01-02 (archivage)** : décisions et journal d'octobre et novembre 2026 déplacés tels quels dans
   `docs/PROGRESS-archive.md`, pour alléger la lecture de début de session ; aucun code modifié.
