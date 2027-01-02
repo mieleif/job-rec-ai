@@ -14,6 +14,8 @@ puis : uv run --env-file .env job-rec-ai benchmark
 import os
 from dataclasses import dataclass
 
+import httpx
+
 from job_rec_ai.http import PoliteClient
 from job_rec_ai.text import normalize
 
@@ -35,8 +37,13 @@ def top_companies(client: PoliteClient, where: str, keys: dict) -> list[tuple[st
     # robots.txt de api.adzuna.com : « Disallow: / ». Il vise les robots d'indexation ; une API
     # documentée, appelée avec notre clé et sous ses conditions, n'en relève pas (exception
     # validée par Leif le 02.12.2026, limitée à Adzuna : les sites carrière restent stricts)
-    data = client.get_json(f"{API}/top_companies", params={**keys, "where": where},
-                           check_robots=False)
+    try:
+        data = client.get_json(f"{API}/top_companies", params={**keys, "where": where},
+                               check_robots=False)
+    except httpx.HTTPStatusError as exc:
+        # Adzuna veut ses clés dans l'URL, et le message de httpx recopie l'URL entière
+        raise RuntimeError(f"Adzuna répond {exc.response.status_code} (top_companies, "
+                           f"{where}) : clés invalides ou quota dépassé ?") from None
     return [(row["canonical_name"], row["count"]) for row in data.get("leaderboard", [])]
 
 

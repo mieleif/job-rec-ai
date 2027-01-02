@@ -3,7 +3,7 @@
 Le carnet de bord du projet : où on en est, ce qu'on a décidé et pourquoi, la suite.
 Les tâches cochables restent dans [ROADMAP.md](ROADMAP.md) ; ce fichier ne les recopie pas.
 
-_Dernière mise à jour : 2027-01-01_
+_Dernière mise à jour : 2027-01-02_
 
 ## Où on en est
 
@@ -16,9 +16,22 @@ _Dernière mise à jour : 2027-01-01_
 | M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; **hybride BM25 + Qwen3 en production sur le VPS depuis le 01.12** (PR #26) ; pool de 92 entièrement noté : hybride `bm25+qwen3-8b · cv` 0,667 contre `bm25 · cv` 0,578 de nDCG@10, rerankers sans gain | robustesse (un seul CV), latence de l'API Infomaniak ; voir « Prochaines étapes » |
 | M8 · Production | API déployée sur le VPS, checkpoint API 3/3 lors de sa préparation | suivi et livrables restants dans ROADMAP.md |
 
-Tests du projet : 666 réussis (2027-01-01) ; Ruff valide.
+Tests du projet : 670 réussis (2027-01-02) ; Ruff valide.
 
 ## Décisions
+
+- **2027-01-02 · Workday : seule la facette pays standard filtre côté serveur.** La revue de
+  la PR #33 a retiré la reconnaissance de `Location_Country` et `Country` : rien ne prouve que
+  ces facettes, propres à chaque employeur, comptent les lieux secondaires d'une offre. Or les
+  3 offres suisses vues chez HP en novembre avaient toutes leur lieu principal à l'étranger
+  (Texas, Londres, Böblingen) : un filtre trop étroit les aurait fait expirer. Mesuré le 02.01 :
+  aucune offre perdue chez Ferring (62 offres, 5 suisses) ni Julius Baer (226, 79), mais aucune
+  n'y a son seul lieu suisse en second. HP et Edwards non mesurés : défi Cloudflare, aussi
+  depuis le poste de Leif ce jour-là (tous les boards `wd1` et `wd5`, `wd3` répond). Coût du
+  parcours complet : ~80 requêtes par nuit pour ces 4 boards. À rouvrir si un board
+  montre une offre multi-sites qui tranche.
+- **2027-01-02 · Clés Adzuna hors des messages.** Adzuna les prend dans l'URL, que httpx
+  recopie dans ses erreurs et son journal : `benchmark` donne désormais le code HTTP seul.
 
 - **2027-01-01 · Coop : le texte des annonces, sans changer de source (demande de Leif).**
   jobs.coop.ch ne publie que les titres ; Prospective diffuse les mêmes annonces avec leur texte
@@ -188,7 +201,8 @@ Tests du projet : 666 réussis (2027-01-01) ; Ruff valide.
   boards a trouvé un vrai défaut d'efficacité : la facette pays porte trois noms
   (`locationCountry`, `Location_Country`, `Country`) et seul le premier était reconnu ;
   HP faisait parcourir 904 offres pour 3 suisses, Julius Baer 195 pour 63, Edwards 375
-  pour 3. Corrigé. Au passage : Lonza a 212 offres en Suisse et Richemont 208, nos deux
+  pour 3. Reconnaissance des trois noms essayée puis retirée le 02.01.2027 (voir
+  cette entrée). Au passage : Lonza a 212 offres en Suisse et Richemont 208, nos deux
   plus gros manques, tous deux bloqués depuis le VPS.
 
 - **2026-12-02 · Adzuna testé pour les 15 employeurs Workday bloqués : étalon, pas source.**
@@ -754,6 +768,9 @@ Tests du projet : 666 réussis (2027-01-01) ; Ruff valide.
 
 ## Journal des sessions
 
+- **2027-01-02 (revue de la PR #33)** : clés Adzuna masquées dans les erreurs et le journal,
+  facettes pays Workday non standard retirées ; rien de déployé. Ruff valide, 670 tests.
+
 - **2027-01-01 (textes Coop)** : texte des annonces Coop pris chez Prospective par code de
   référence ; rien de déployé. Ruff valide, 663 tests.
 
@@ -781,7 +798,8 @@ Tests du projet : 666 réussis (2027-01-01) ; Ruff valide.
 
 - **2026-12-03 (Workday)** : collecte du 03.12 : 232 offres expirées par la règle des
   14 jours (Richemont 141, Lombard Odier 51, WEF 15, Specitec 12, PwC 11, Julius Baer 2).
-  Apports réels d'Adzuna mesurés ; facettes pays Workday reconnues sous leurs trois noms.
+  Apports réels d'Adzuna mesurés ; facettes pays Workday reconnues sous leurs trois noms
+  (retiré le 02.01.2027).
   Ruff valide, 561 tests réussis.
 
 - **2026-12-02 (Adzuna)** : doc et conditions lues, 15 appels de test (10 restants),

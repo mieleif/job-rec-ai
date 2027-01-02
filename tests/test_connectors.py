@@ -87,12 +87,13 @@ def _facets(*leaves, parameter="locationCountry"):
     (_facets(("ge", "Genève"), ("zh", "Zürich"), ("nyon", "Nyon, Vaud"), parameter="locations"),
      {"locations": ["ge", "zh", "nyon"]}),
     ([], None),  # pas de facette de lieu : on parcourt tout
-    # le nom de la facette pays varie selon le board (inventaire du 03.12.2026)
-    (_facets(("ch", "Switzerland"), parameter="Location_Country"),  # Julius Baer, HP, Ferring
-     {"Location_Country": ["ch"]}),
-    (_facets(("ch", "Switzerland"), parameter="Country"), {"Country": ["ch"]}),  # Edwards
-    # une facette de région n'est pas un pays (Location_Region_State_Province)
-    (_facets(("ch", "Switzerland"), parameter="Location_Region_State_Province"), None),
+    # facette pays propre à l'employeur : elle ignore peut-être les lieux secondaires, et
+    # ses offres multi-sites expireraient à tort ; parcours complet
+    (_facets(("ch", "Switzerland"), parameter="Location_Country"), None),  # HP, Ferring
+    (_facets(("ch", "Switzerland"), parameter="Country"), None),  # Edwards
+    # deux facettes pays : seule la standard compte, même listée en second
+    (_facets(("autre", "Switzerland"), parameter="Country") + _facets(("ch", "Switzerland")),
+     {"locationCountry": ["ch"]}),
 ])
 def test_workday_facettes_de_lieu(facets, expected):
     from job_rec_ai.connectors.workday import target_facets
