@@ -253,7 +253,8 @@ class SuccessFactorsConnector:
     def fetch(self, board: str, company: str, client: PoliteClient,
               keep: LocationFilter) -> dict:
         # Un board avec un chemin ne garde que ses annonces dans le sitemap du site : Mediclinic
-        # publie Hirslanden (/Hirslanden/job/…), l'Afrique du Sud et le Moyen-Orient ensemble
+        # publiait ensemble Hirslanden (/Hirslanden/job/…), l'Afrique du Sud et le Moyen-Orient.
+        # Hirslanden a son propre site depuis décembre 2026, avec le même chemin
         parts = urlsplit(board.rstrip("/"))
         site = f"{parts.scheme}://{parts.netloc}"
         xml = client.get_html(f"{site}/sitemap.xml")
@@ -264,7 +265,7 @@ class SuccessFactorsConnector:
         if not entries:
             raise ValueError(f"aucune annonce de {board} dans {site}/sitemap.xml")
         prefilter = len(entries) > FULL_SCAN_MAX
-        # Hirslanden est la branche suisse du sitemap Mediclinic, filtrée ci-dessus.
+        # Le board Hirslanden est entièrement suisse : un code à quatre chiffres y est un NPA.
         # Sur un board mondial (EY), un code à quatre chiffres peut être étranger.
         allow_postal = parts.path.casefold() == "/hirslanden"
 
