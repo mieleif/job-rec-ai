@@ -20,6 +20,17 @@ Tests du projet : 670 réussis (2027-01-02) ; Ruff valide.
 
 ## Décisions
 
+- **2027-01-02 · Hirslanden : nouvelle adresse, `jobs.hirslanden.ch/Hirslanden`.** Parti du site
+  commun de Mediclinic, dont le sitemap ne liste plus que l'Afrique du Sud et le Moyen-Orient.
+  La collecte échouait chaque nuit depuis le 05.12 et ses offres ont expiré à 14 jours ;
+  personne ne l'a vu parmi les échecs Workday habituels. Même ATS (SuccessFactors), même
+  chemin : seule l'adresse change. 349 annonces au sitemap, 40 testées, 40 lues ; sitemap et
+  une annonce lus depuis le VPS. Offres de retour à la première collecte après déploiement.
+- **2027-01-02 · Les employeurs des PR #34 à #42 passent depuis le VPS.** Version `6a765b3`
+  déployée le 01.01 ; collecte du 02.01 : 65 employeurs nouveaux ou rebranchés sur 65
+  (7 864 offres), 9 619 offres actives, 3 h 13 sur 6 h permises. 20 échecs : 18 Workday
+  (Cloudflare), Specitec (robots.txt), Hirslanden.
+
 - **2027-01-02 · Workday : seule la facette pays standard filtre côté serveur.** La revue de
   la PR #33 a retiré la reconnaissance de `Location_Country` et `Country` : rien ne prouve que
   ces facettes, propres à chaque employeur, comptent les lieux secondaires d'une offre. Or les
@@ -767,6 +778,9 @@ Tests du projet : 670 réussis (2027-01-02) ; Ruff valide.
 8. Finir M0 : règles perso dans `CLAUDE.md`, Milestones GitHub.
 
 ## Journal des sessions
+
+- **2027-01-02 (Hirslanden)** : bilan de la première collecte du VPS avec les PR #34 à #42,
+  adresse de Hirslanden corrigée ; rien de déployé. Ruff valide, 670 tests.
 
 - **2027-01-02 (revue de la PR #33)** : clés Adzuna masquées dans les erreurs et le journal,
   facettes pays Workday non standard retirées ; rien de déployé. Ruff valide, 670 tests.
