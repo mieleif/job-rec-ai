@@ -10,7 +10,7 @@ _Dernière mise à jour : 2027-01-02_
 | Étape | Checkpoint | Ce qui reste |
 |---|---|---|
 | M0 · Setup | 9/9 (avec une note locale, voir « Contraintes ») | règles perso dans `CLAUDE.md`, Milestones GitHub, questions de contrôle |
-| M1 · Collecte | **8/8** (fixtures réelles pour les 20 connecteurs) | **4 825 offres actives** en production, 26 cantons, 68 employeurs (collecte du 02.12) ; 15 sources Workday en 429 ; note HTTP et questions de contrôle restantes |
+| M1 · Collecte | **8/8** (fixtures réelles pour les 20 connecteurs) | **9 640 offres actives** en production, 26 cantons, 115 employeurs réussis sur 135 (collecte du 01.01.2027) ; 18 sources Workday en 429 ; note HTTP et questions de contrôle restantes |
 | M2 · Pipeline | 7/7 (livrable : [notebook « 5 graphiques »](notebooks/marche-emploi.ipynb)) | timer actif sur le VPS (03:17 UTC) ; note ETL/ELT, questions de contrôle |
 | M3 · Baseline | code 6/6 ; BM25 en production (`recommend`), nDCG@10 0,779 sur 38 offres notées | 3-4 CV anonymisés de plus, note « mesurer avant d'optimiser », questions de contrôle |
 | M4 → M6 | embeddings, hybride et reranker par l'API Infomaniak codés (checkpoint M4 5/5) ; **hybride BM25 + Qwen3 en production sur le VPS depuis le 01.12** (PR #26) ; pool de 92 entièrement noté : hybride `bm25+qwen3-8b · cv` 0,667 contre `bm25 · cv` 0,578 de nDCG@10, rerankers sans gain | robustesse (un seul CV), latence de l'API Infomaniak ; voir « Prochaines étapes » |
@@ -43,6 +43,18 @@ Tests du projet : 670 réussis (2027-01-02) ; Ruff valide.
   montre une offre multi-sites qui tranche.
 - **2027-01-02 · Clés Adzuna hors des messages.** Adzuna les prend dans l'URL, que httpx
   recopie dans ses erreurs et son journal : `benchmark` donne désormais le code HTTP seul.
+
+- **2027-01-01 · Mise en ligne des 61 nouveaux employeurs (demande de Leif).** VPS passé à l'image
+  `6a765b3`, plafond de l'API à 1 Go, délai de la collecte à 6 h. Mesures de la première collecte :
+  - 9 640 offres servies au lieu de 5 146, toutes avec un vecteur (hybride, aucun repli BM25).
+  - Durée : 3 h 17, `quality` et `embed` compris. L'ancien délai de 3 h l'aurait tuée.
+  - Mémoire : API 782 Mo au pic (l'ancien plafond était de 768), puis environ 500 ; collecte 415 Mo
+    au pic ; au moins 926 Mo disponibles sur le serveur ; aucun redémarrage.
+  - Zoug (21 offres), Baden (84) et TotalEnergies (21) répondent depuis l'IP du VPS. En erreur :
+    18 employeurs Workday (429), Hirslanden (aucune annonce dans le sitemap), Specitec
+    (`robots.txt`). Zéro offre sans erreur : Cargill, Louis Dreyfus Company, Procter & Gamble, CSEM.
+  - Sauvegarde de nuit du VPS : elle inclut maintenant la base, `raw/` et les vecteurs, à 02:30 UTC.
+    Essai complet réussi après la collecte ; la base copiée se rouvre (13 854 lignes dans `jobs`).
 
 - **2027-01-01 · Coop : le texte des annonces, sans changer de source (demande de Leif).**
   jobs.coop.ch ne publie que les titres ; Prospective diffuse les mêmes annonces avec leur texte
@@ -741,14 +753,11 @@ Tests du projet : 670 réussis (2027-01-02) ; Ruff valide.
   d'embeddings (113 ms à 2,5 s, 2 erreurs sur 16 appels le 01.12). Piste : garder en mémoire,
   jamais sur disque, le vecteur d'un `cv_text` déjà vu (un profil change rarement).
 
-- Publier l'image contenant le périmètre suisse, appliquer la mise à jour documentée sur le
-  VPS et lancer une collecte complète. Comparer au bilan local de 5 046 offres ; mesurer
-  durée, mémoire et qualité sur le VPS (le premier essai local non corrigé dépassait 3 h) ;
-  les anciens chiffres romands et nDCG@10 ne valent pas mesure du corpus national.
-  Après déploiement, `job-rec-ai rederive` applique la nouvelle géographie aux offres en base.
+- Collecte de 3 h 17 : si elle s'allonge encore, collecter plusieurs hôtes en parallèle (délai : 6 h).
+- Vérifier Cargill, Louis Dreyfus Company, Procter & Gamble et CSEM : 0 offre sans erreur le
+  01.01.2027 ; site réellement vide ou connecteur cassé ?
+- Les anciens chiffres de nDCG@10 ne valent pas mesure du corpus national.
 - Coop : environ une offre sur cinq n'a encore que son titre (absente de Prospective).
-- Langue des annonces : après déploiement de l'image, `backfill-language` (voir
-  `deploy/README.md`), sinon la collecte suivante corrige les offres actives d'elle-même.
 
 1. Familles de métiers : 667 offres sur 1 884 dans « Autre » (Coop, Lonza, État de
    Fribourg) : enrichir `families.py` (allemand surtout) ou attendre l'extraction par LLM (M5).
@@ -758,13 +767,8 @@ Tests du projet : 670 réussis (2027-01-02) ; Ruff valide.
    avec l'employeur, client anonyme) pour la recommandation (M6).
 4. Mesurer la couverture par employeur contre un agrégateur (expérience reportée par Leif) ;
    pistes restantes : État de Vaud, CHUV, Ville de Genève, Migros Genève/Vaud, HCR.
-5. DoxAI : voir la page « Offres recommandées » sur le staging (label `staging` sur
-   mieleif/cv-app-web#129, à poser par Leif), puis décider du passage en prod
-   ([deploy/README.md](deploy/README.md), « Brancher DoxAI »). Routes `/jobs` : déployer
-   l'image (deploy/README.md, « Mise à jour du 07.11.2026 ») puis `backfill-markdown`, sur
-   accord du propriétaire du VPS ; relire quelques annonces réelles en Markdown (Coop,
-   SuccessFactors) une fois en ligne. Logos : déployer l'image (deploy/README.md, « Mise à
-   jour du 07.11.2026 (2) »), puis `resolve-domains` ; regarder quelques logos dans DoxAI.
+5. DoxAI : les offres recommandées, les routes `/jobs` et les logos sont en production. Relire
+   quelques annonces réelles en Markdown (Coop, SuccessFactors) et regarder quelques logos.
 6. Interpréter ensemble la première sortie de `uv run job-rec-ai quality` (elle est dans
    `journalctl -u job-rec-ai-crawl` sur le VPS) ; journaliser la collecte source par source
    au fil de l'eau (aujourd'hui : rien pendant 75 min, puis le résumé).
@@ -784,6 +788,10 @@ Tests du projet : 670 réussis (2027-01-02) ; Ruff valide.
 
 - **2027-01-02 (revue de la PR #33)** : clés Adzuna masquées dans les erreurs et le journal,
   facettes pays Workday non standard retirées ; rien de déployé. Ruff valide, 670 tests.
+
+- **2027-01-01 (mise en ligne)** : image `6a765b3` sur le VPS, collecte complète mesurée (3 h 17,
+  9 640 offres), sauvegarde de nuit étendue à jobrec ; `deploy/README.md` aligné sur le serveur,
+  garde « collecte en cours » corrigée (elle ne détectait rien).
 
 - **2027-01-01 (textes Coop)** : texte des annonces Coop pris chez Prospective par code de
   référence ; rien de déployé. Ruff valide, 663 tests.
