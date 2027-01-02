@@ -13,7 +13,7 @@ import logging
 import re
 from collections import Counter
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from job_rec_ai import storage
@@ -34,6 +34,9 @@ RAW_DIR = Path("data/raw")
 # redeviendront actives à la collecte suivante, avec leur date d'apparition d'origine.
 MAX_EXPIRE_SHARE = 0.5  # au-delà de la moitié des offres actives…
 MIN_SUSPECT = 5         # …et d'au moins 5 offres (3 offres sur 4 chez une PME, c'est plausible)
+# Une offre que plus aucune collecte n'a revue depuis ce délai est expirée, même si son
+# employeur est en échec (choix du 02.12.2026 : 14 jours tolèrent quelques nuits de panne)
+MAX_UNSEEN = timedelta(days=14)
 
 
 def derive(title: str, location: str, description: str, category: str | None = None,
@@ -129,6 +132,7 @@ class CrawlReport:
     suspect: list[tuple[str, int]] = field(default_factory=list)  # (entreprise, expirées)
     errors: list[tuple[str, str]] = field(default_factory=list)
     skipped: list[tuple[str, str]] = field(default_factory=list)
+    stale: list[tuple[str, int]] = field(default_factory=list)  # (entreprise, expirées)
 
 
 def crawl(con, companies: list[dict], client: PoliteClient, raw_dir: Path = RAW_DIR,
@@ -167,6 +171,14 @@ def crawl(con, companies: list[dict], client: PoliteClient, raw_dir: Path = RAW_
                         fetched=len(payload["postings"]), loaded=result.loaded,
                         error=f"{result.expired} offres disparues d'un coup"
                         if result.suspect else None)
+    # Une collecte partielle ne dit rien des autres employeurs ; une collecte sans AUCUN
+    # succès (réseau du VPS coupé, après un arrêt de plus de 14 jours) ne prouve rien non
+    # plus, et viderait tout le catalogue d'un coup.
+    if not wanted and report.ok:
+        report.stale = storage.expire_stale(con, started - MAX_UNSEEN)
+    elif not wanted:
+        log.warning("aucune entreprise collectée : expiration à %d jours suspendue",
+                    MAX_UNSEEN.days)
     storage.finish_crawl(con, started)  # pas dans un finally : un arrêt doit rester visible
     return report
 

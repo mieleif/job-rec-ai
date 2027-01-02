@@ -116,11 +116,24 @@ class Ledger:
     def _load(self) -> None:
         self.spent, self._warned = 0.0, False
         self._month = datetime.now().isoformat()[:7]
-        if self.path.exists():
-            with self.path.open(encoding="utf-8") as f:
-                rows = [json.loads(line) for line in f if line.strip()]
-            self.spent = sum(r["chf"] for r in rows
-                             if not self.monthly or r["at"].startswith(self._month))
+        if not self.path.exists():
+            return
+        skipped = 0
+        with self.path.open(encoding="utf-8", errors="replace") as f:
+            for line in filter(str.strip, f):
+                # Une ligne tronquée (disque plein, arrêt brutal) ne doit pas empêcher l'API
+                # de démarrer : elle est ignorée, et signalée
+                try:
+                    row = json.loads(line)
+                    chf, at = float(row["chf"]), str(row["at"])
+                except (ValueError, TypeError, KeyError):
+                    skipped += 1
+                    continue
+                if not self.monthly or at.startswith(self._month):
+                    self.spent += chf
+        if skipped:
+            log.warning("journal des dépenses : %d ligne(s) illisible(s) ignorée(s) dans %s",
+                        skipped, self.path)
 
     def check(self, upper_bound_chf: float) -> None:
         with self._lock:

@@ -25,7 +25,10 @@ if [[ "$previous" == "$TAG" ]] && docker ps --format '{{.Image}}' | grep -qx "gh
   echo "Déjà déployée : rien à faire."
   exit 0
 fi
-if systemctl is-active --quiet job-rec-ai-crawl; then
+# Service Type=oneshot : pendant la collecte son état est « activating », jamais « active »,
+# et « is-active --quiet » répondrait donc « non ».
+crawl_state=$(systemctl is-active job-rec-ai-crawl || true)
+if [[ "$crawl_state" == activating || "$crawl_state" == active ]]; then
   echo "Une collecte tourne (de 03:17 UTC à ~06:30) : relancer le déploiement après sa fin." >&2
   exit 75
 fi

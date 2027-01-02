@@ -44,6 +44,8 @@ def phenom_client(sleeps, monkeypatch):
             return httpx.Response(200, text="User-agent: *\nDisallow: */apply\n")
         if path.endswith("/search-results"):
             assert request.url.params["qcountry"] == "Switzerland"
+            # « s=1 » fait ignorer le filtre pays par Phenom (vu chez Roche, UCB, P&G…)
+            assert "s" not in request.url.params
             start = int(request.url.params["from"])
             return httpx.Response(200, text=_page({"eagerLoadRefineSearch": {
                 "totalHits": len(ITEMS), "data": {"jobs": ITEMS[start:start + 2]}}}))

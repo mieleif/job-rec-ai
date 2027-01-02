@@ -99,10 +99,14 @@ CREATE TABLE IF NOT EXISTS crawls (
 
 -- Canton : celui du lieu de l'offre ; pour un site maison seulement (source jsonld : l'État de
 -- Genève, dont les adresses n'ont pas de ville, « Place du Bourg-de-Four 1 »), à défaut celui
--- de l'employeur. Pas pour un ATS : une multinationale publie aussi hors de son canton.
+-- de l'employeur. De même pour Umantis et Solique, dont le lieu n'est pas un champ fiable. Pas
+-- pour les autres ATS : une multinationale publie aussi hors de son canton. Ni
+-- pour une agence : le poste est chez un client (Michael Page : « Schweiz » sans ville).
 -- La table jobs garde le canton déduit du lieu seul.
 CREATE OR REPLACE VIEW jobs_view AS
-SELECT j.* REPLACE (CASE WHEN j.source = 'jsonld' THEN coalesce(j.canton, c.canton)
+SELECT j.* REPLACE (CASE WHEN j.source IN ('jsonld', 'umantis', 'solique')
+                              AND coalesce(c.publisher_type, 'employeur') <> 'agence'
+                         THEN coalesce(j.canton, c.canton)
                          ELSE j.canton END AS canton), c.sector,
        coalesce(c.publisher_type, 'employeur') AS publisher_type
 FROM jobs j LEFT JOIN companies c USING (company);
@@ -184,6 +188,21 @@ def expire_missing(con, company: str, source: str, seen_at: datetime) -> int:
         [company, source, seen_at],
     ).fetchone()
     return count
+
+
+def expire_stale(con, before: datetime) -> list[tuple[str, int]]:
+    """Désactive les offres que plus aucune collecte n'a revues depuis `before`.
+
+    Le filet de sécurité de expire_missing : un employeur dont la collecte échoue chaque
+    nuit (Workday bloqué par Cloudflare depuis le VPS, 16.11.2026) n'expire jamais ses offres,
+    et des annonces peut-être fermées restaient servies à DoxAI. Renvoie (entreprise, nombre).
+    """
+    return con.execute(
+        """WITH stale AS (UPDATE jobs SET active = FALSE
+                          WHERE active AND last_seen < ? RETURNING company)
+           SELECT company, count(*) FROM stale GROUP BY company ORDER BY 2 DESC, 1""",
+        [before],
+    ).fetchall()
 
 
 def deactivate(con, urls: list[str]) -> None:
@@ -418,7 +437,9 @@ def jobs_for_api(con) -> list[dict]:
     `jobs_for_ranking`, donc le même classement) et ce qu'affiche la page d'une offre.
 
     L'API ouvre la base en lecture seule : elle ne peut pas la migrer. Tant que la collecte
-    (ou `backfill-markdown`) n'a pas ajouté la colonne description_markdown, elle vaut NULL."""
+    (ou `backfill-markdown`) n'a pas ajouté la colonne description_markdown, elle vaut NULL.
+    `first_seen_at` : la première collecte où l'offre est apparue, à la seconde (UTC, ISO 8601),
+    pour le filtre `first_seen_after` de /recommend (les alertes de DoxAI)."""
     markdown = ("description_markdown" if _has_column(con, "jobs_view", "description_markdown")
                 else "NULL")
     cursor = con.execute(
@@ -426,6 +447,7 @@ def jobs_for_api(con) -> list[dict]:
                    category, language, source, employment_type, workload_min, workload_max,
                    CAST(posted_at AS VARCHAR) AS posted_at,
                    CAST(CAST(first_seen AS DATE) AS VARCHAR) AS first_seen,
+                   strftime(first_seen, '%Y-%m-%dT%H:%M:%SZ') AS first_seen_at,
                    coalesce(description, '') AS description,
                    {markdown} AS description_markdown
             FROM jobs_view WHERE active ORDER BY url""")

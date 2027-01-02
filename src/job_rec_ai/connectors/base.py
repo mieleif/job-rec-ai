@@ -12,6 +12,7 @@ renvoyée par l'ATS (« Novartis Pharma AG ») : c'est lui qui sert aux facettes
 """
 
 import logging
+import re
 from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime
 from typing import Protocol
@@ -52,6 +53,34 @@ def parse_date(value) -> date | None:
         return None
 
 
+_RATE = r"\d{2,3}\s?%?\s?[-–]\s?\d{2,3}\s?%|\d{2,3}\s?%"
+_LABELLED_RATE = re.compile(
+    rf"(?:Pensum|Beschäftigungsgrad|Taux d['’](?:activité|occupation))\s*:?\s*({_RATE})", re.I)
+
+
+def page_workload(title: str, text: str) -> str | None:
+    """Le taux d'activité écrit dans le texte de l'annonce : sous une étiquette (« Pensum
+    40 - 100 % ») ou juste après le titre répété (« Assistente di studio medico (50%) »)."""
+    match = _LABELLED_RATE.search(text)
+    if not match and title:  # sans titre, n'importe quel pourcentage de la page conviendrait
+        match = re.search(rf"{re.escape(title)}\s*[(,|]?\s*({_RATE})", text)
+    return match.group(1) if match else None
+
+
+def with_workload(title: str, low, high) -> str:
+    """Ajoute au titre le taux d'activité que l'ATS range dans un champ à part : « Hebamme »,
+    60, 100 → « Hebamme 60-100% ». Le taux se lit dans le titre (families.workload), et une
+    offre sans taux passe pour un plein temps : à l'hôpital, où le temps partiel domine, le
+    filtre les écarterait à tort. Un titre qui porte déjà un taux n'est pas touché."""
+    try:
+        low, high = int(float(low or high)), int(float(high or low))
+    except (TypeError, ValueError):
+        return title
+    if "%" in title or not 0 < low <= high <= 100:
+        return title
+    return f"{title} {low}%" if low == high else f"{title} {low}-{high}%"
+
+
 def paginate(fetch_page: Callable[[int], tuple[list, int]], page_size: int,
              max_pages: int) -> Iterator[dict]:
     """Parcourt une liste paginée par offset. fetch_page(offset) → (offres, total).
@@ -78,7 +107,10 @@ def get_html_or_skip(client: PoliteClient, url: str) -> str | None:
     try:
         return client.get_html(url)
     except (httpx.HTTPStatusError, DisallowedByRobots) as exc:
-        if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code >= 500:
+        # 429 persistant (après les nouvelles tentatives) : le site nous freine, l'annonce
+        # n'a pas disparu ; l'ignorer viderait la collecte et expirerait toutes les offres
+        if isinstance(exc, httpx.HTTPStatusError) and (
+                exc.response.status_code >= 500 or exc.response.status_code == 429):
             raise
         log.warning("annonce ignorée %s : %s", url, exc)
         return None

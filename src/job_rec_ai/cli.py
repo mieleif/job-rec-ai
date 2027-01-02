@@ -41,6 +41,9 @@ def _cmd_crawl(args, con):
         print(f"  ERREUR  {name:<35} {error}")
     for name, expired in report.suspect:
         print(f"  ALERTE  {name:<35} {expired} offres disparues d'un coup : panne de l'ATS ?")
+    for name, expired in report.stale:
+        print(f"  EXPIRÉ  {name:<35} {expired} offres non revues depuis "
+              f"{pipeline.MAX_UNSEEN.days} jours")
     print(f"\n{len(report.ok)} ok, {len(report.errors)} en erreur, "
           f"{len(report.skipped)} ignorées (sans connecteur : voir `boards`)")
     try:  # les logos ne doivent jamais faire échouer la collecte
@@ -166,6 +169,8 @@ def _cmd_fixture(args, con):
 
 def _cmd_benchmark(args, con):
     keys = benchmark.credentials()
+    # avec --verbose, httpx journalise chaque URL, et celles d'Adzuna contiennent nos clés
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     tracked = [c["company"] for c in load_companies(args.companies)]
     ours = dict(storage.counts(con, "company", limit=None))
     with PoliteClient(delay=args.delay) as client:

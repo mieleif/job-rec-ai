@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -60,10 +60,11 @@ def _job(n, title="Data Engineer"):
                location="Genève", description="Pipelines.", source="workday")
 
 
-def test_canton_de_repli_celui_de_l_employeur(con):
+@pytest.mark.parametrize("source", ["jsonld", "umantis", "solique"])
+def test_canton_de_repli_celui_de_l_employeur(con, source):
     storage.upsert_companies(con, [{**COMPANIES[0], "company": "Acme"}])  # Acme : GE
     sans_ville = {"location": "Place du Bourg-de-Four 1"}
-    maison = _job(1).model_copy(update={**sans_ville, "source": "jsonld"})
+    maison = _job(1).model_copy(update={**sans_ville, "source": source})
     ats = _job(2, "Analyste").model_copy(update=sans_ville)  # source workday
     storage.upsert_jobs(con, [pipeline.enrich(maison), pipeline.enrich(ats)],
                         datetime(2026, 10, 1))
@@ -195,6 +196,8 @@ def test_crawl_signale_les_suspects(con, client, tmp_path, monkeypatch):
     # Deux collectes à heures fixes (le vrai fetch horodate à la seconde : trop serré ici)
     payloads = iter([_payload(["1", "2"], at="2026-10-01T06:00:00+00:00"), _payload([])])
     monkeypatch.setattr(pipeline, "fetch_company", lambda company, client: next(payloads))
+    # Collectes datées d'octobre mais lancées aujourd'hui : sans ça, MAX_UNSEEN les expirerait
+    monkeypatch.setattr(pipeline, "MAX_UNSEEN", timedelta(days=3650))
     companies = [{**COMPANIES[1], "company": "Acme", "ats": "greenhouse"}]
     assert pipeline.crawl(con, companies, client, raw_dir=tmp_path).suspect == []
     assert pipeline.crawl(con, companies, client, raw_dir=tmp_path).suspect == [("Acme", 2)]
@@ -260,6 +263,21 @@ def test_offres_d_agence_marquees(con, tmp_path):
     assert dict(storage.counts(con, "publisher_type")) == {"employeur": 1, "agence": 1}
 
 
+def test_canton_de_repli_pas_pour_une_agence(con):
+    # « Schweiz » sans ville : le siège de l'agence (ZH) ne dit rien du lieu de travail
+    storage.upsert_companies(con, [
+        {"company": "Canton SA", "sector": "x", "canton": "GE", "ats": "jsonld",
+         "publisher_type": "employeur"},
+        {"company": "Placement SA", "sector": "x", "canton": "ZH", "ats": "jsonld",
+         "publisher_type": "agence"}])
+    jobs = [_job(n).model_copy(update={"company": company, "source": "jsonld",
+                                       "location": "Schweiz, CH"})
+            for n, company in enumerate(("Canton SA", "Placement SA"), start=1)]
+    storage.upsert_jobs(con, [pipeline.enrich(j) for j in jobs], datetime(2026, 10, 1))
+    assert {r["company"]: r["canton"] for r in storage.search(con)} == {
+        "Canton SA": "GE", "Placement SA": None}
+
+
 def test_entreprise_exclue():
     company = {**COMPANIES[0], "blocked": "robots.txt interdit le site"}
     assert pipeline.skip_reason(company) == "exclue : robots.txt interdit le site"
@@ -278,3 +296,30 @@ def test_lonza_collectable():
     from job_rec_ai.companies import load_companies
     lonza = next(c for c in load_companies() if c["company"] == "Lonza")
     assert pipeline.skip_reason(lonza) is None
+
+
+def test_offres_non_revues_depuis_14_jours_expirees(con, client, tmp_path):
+    """Workday bloqué depuis le VPS : sans ce filet, ses offres restaient actives pour toujours."""
+    vieille = datetime.now() - timedelta(days=16)
+    storage.upsert_jobs(con, [pipeline.enrich(_job(1)), pipeline.enrich(_job(2))], vieille)
+    # une entreprise réussit (Acme Recherche), une échoue (Panne SA) : le filet s'applique
+    report = pipeline.crawl(con, [dict(c) for c in COMPANIES[1:3]], client, raw_dir=tmp_path)
+    assert [name for name, _ in report.errors] == ["Panne SA"]
+    assert report.stale == [("Acme", 2)]
+    assert _count(con, "company = 'Acme' AND active") == 0
+
+
+def test_collecte_partielle_n_expire_pas_les_autres(con, client, tmp_path):
+    storage.upsert_jobs(con, [pipeline.enrich(_job(1))], datetime.now() - timedelta(days=16))
+    report = pipeline.crawl(con, [dict(c) for c in COMPANIES], client, raw_dir=tmp_path,
+                            only=["Acme Recherche"])
+    assert report.stale == []
+    assert _count(con, "url = 'https://acme.example/jobs/1' AND active") == 1
+
+
+def test_collecte_sans_aucun_succes_n_expire_rien(con, client, tmp_path):
+    """Réseau du VPS coupé après un long arrêt : ne pas vider le catalogue d'un coup."""
+    storage.upsert_jobs(con, [pipeline.enrich(_job(1))], datetime.now() - timedelta(days=16))
+    report = pipeline.crawl(con, [dict(c) for c in COMPANIES[2:3]], client, raw_dir=tmp_path)
+    assert report.ok == [] and report.stale == []
+    assert _count(con, "active") == 1

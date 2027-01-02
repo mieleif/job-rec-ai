@@ -151,6 +151,11 @@ def test_le_texte_envoye_n_a_ni_coordonnees_ni_nom():
     assert for_api(cv, ["léa"]) == "Ingénieure data"
 
 
+def test_les_particules_du_nom_ne_retirent_pas_tout_le_cv():
+    cv = "Jean de La Fontaine\nIngénieur de données\nChef de projet à la Poste"
+    assert for_api(cv, ["Jean de La Fontaine"]) == "Ingénieur de données\nChef de projet à la Poste"
+
+
 def test_chunks_couvrent_tout_le_texte():
     words = [f"w{i}" for i in range(47)]
     chunks = chunk_text(" ".join(words), 10, 3)
